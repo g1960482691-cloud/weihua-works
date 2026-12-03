@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>投标前合规筛选</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","PingFang SC","Source Han Sans SC",sans-serif;background:#eef1f5;color:#111418;
+     -webkit-font-smoothing:antialiased;overflow:hidden}
+:root{--ink:#111418;--sub:#5b6472;--line:#e3e6ea;--card:#fff;--bg:#eef1f5;
+      --blue:#165DFF;--red:#D92D20;--amber:#F79009;--green:#12B76A;--violet:#7A5AF8}
+.top{height:60px;background:#0d1117;color:#fff;display:flex;align-items:center;gap:22px;padding:0 22px;position:relative;z-index:10}
+.brand{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+.steps{display:flex;gap:6px;margin-left:8px}
+.steps button{background:rgba(255,255,255,.07);color:#9aa4b2;border:0;padding:7px 14px;border-radius:7px;
+  font-size:13px;cursor:pointer;font-family:inherit;transition:.18s}
+.steps button:hover{background:rgba(255,255,255,.13);color:#fff}
+.steps button.on{background:#fff;color:#0d1117;font-weight:700}
+.sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:#8b95a3;letter-spacing:1px}
+.clock.warn{color:#F79009}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:#c3cad4;padding:6px 12px;
+  border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit}
+.ghost:hover{border-color:rgba(255,255,255,.45);color:#fff}
+main{height:calc(100vh - 60px);position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;padding:16px 22px;overflow:hidden}
+.view.on{display:flex}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;
+       overflow:hidden;min-height:0}
+.panel h3{font-size:13px;font-weight:700;padding:11px 14px;border-bottom:1px solid var(--line);color:#344054;
+          display:flex;align-items:center;gap:8px;flex:none}
+.panel h3 .cnt{margin-left:auto;font-weight:400;font-size:11.5px;color:#98a2b3}
+.hd h1{font-size:22px}
+.hd h1 em{font-style:normal;color:var(--red)}
+.hd p{color:var(--sub);font-size:13.5px;margin-top:6px}
+.go{padding:10px 20px;border-radius:8px;border:0;background:var(--blue);color:#fff;font-size:14px;
+    font-weight:700;cursor:pointer;font-family:inherit}
+.go:hover{background:#0f4fe0}
+.go:disabled{background:#c7d2fe;cursor:default}
+.bar{display:flex;align-items:center;gap:14px;flex:none;margin:12px 0 10px}
+.stat{display:flex;gap:22px;margin-left:auto;font-size:12.5px;color:#667085}
+.stat b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:5px}
+.stat b.red{color:var(--red)}
+
+/* 七要素 */
+.sev7{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:1;min-height:0;overflow:auto}
+.el{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.el .t{font-size:11px;color:#98a2b3;letter-spacing:.5px;margin-bottom:7px}
+.el .b{font-size:12.5px;color:#344054;line-height:1.75}
+.el .b b{color:#111418}
+.el.kill{border-color:#fecdca;background:#FEF3F2}
+.el.kill .t{color:#B42318;font-weight:800}
+.el.kill .b{color:#7A271A}
+.notice{background:#FEF3F2;border:1px solid #fecdca;border-radius:9px;padding:11px 14px;margin-top:12px;
+        font-size:12.5px;line-height:1.85;color:#7A271A;flex:none}
+.notice b{color:#B42318}
+
+/* 评分 */
+.score{display:grid;grid-template-columns:1fr 340px;gap:16px;flex:1;min-height:0}
+.rows{padding:14px 18px;overflow:auto}
+.r{margin-bottom:13px}
+.r .h{display:flex;align-items:baseline;gap:8px;font-size:13px;margin-bottom:5px}
+.r .h .w{font-size:10.5px;color:#98a2b3;border:1px solid #e4e7ec;border-radius:4px;padding:0 5px}
+.r .h .s{margin-left:auto;font-variant-numeric:tabular-nums;color:#667085;font-size:12px}
+.r .tr{height:10px;background:#f2f4f7;border-radius:5px;overflow:hidden}
+.r .fi{height:100%;border-radius:5px;transition:width .8s}
+.r .why{font-size:11.5px;color:#667085;margin-top:4px;line-height:1.6}
+.tot{padding:18px;text-align:center;border-bottom:1px solid #f2f4f7}
+.tot .n{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
+.tot .t{font-size:12px;color:#667085;margin-top:6px}
+.tot .g{font-size:11.5px;color:#98a2b3;margin-top:8px}
+.big2{padding:16px 18px;font-size:12.5px;line-height:1.95;color:#475467}
+.big2 b{color:#111418}
+
+/* 决策 */
+.dec{display:grid;grid-template-columns:1fr 380px;gap:16px;flex:1;min-height:0}
+.verdict{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px 26px;overflow:auto}
+.vt{font-size:32px;font-weight:800;color:#B54708;letter-spacing:1px}
+.vs{font-size:13px;color:#667085;margin-top:6px;line-height:1.8}
+.gap{border-top:1px solid #f2f4f7;padding:13px 0}
+.gap .g1{font-size:13.5px;font-weight:700;margin-bottom:5px;display:flex;align-items:center;gap:8px}
+.gap .g1 .no{width:20px;height:20px;border-radius:50%;background:#F79009;color:#fff;font-size:11px;
+  display:flex;align-items:center;justify-content:center;flex:none}
+.gap .g2{font-size:12.5px;color:#475467;line-height:1.8;padding-left:28px}
+.warn2{margin-top:14px;background:#FEF3F2;border-left:4px solid #D92D20;border-radius:0 8px 8px 0;
+  padding:12px 15px;font-size:13px;line-height:1.85;color:#7A271A;font-weight:600}
+.costs .b{padding:12px 15px;border-bottom:1px solid #f2f4f7;font-size:12.5px;color:#475467}
+.costs .b:last-child{border-bottom:0}
+.costs .b .k2{font-size:11.5px;color:#98a2b3;margin-bottom:3px}
+.costs .b .v2{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* 对照 */
+.cmp3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;flex:1;min-height:0}
+.sc2{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column}
+.sc2.win{border-color:#b2ddff;background:#F8FBFF}
+.sc2.bad{border-color:#fecdca;background:#FEF3F2}
+.sc2 .h{font-size:15px;font-weight:800;margin-bottom:10px}
+.sc2 .m{font-size:12.5px;color:#475467;line-height:1.9;flex:1}
+.sc2 .m b{color:#111418}
+.sc2 .ft{border-top:1px dashed #e4e7ec;margin-top:10px;padding-top:10px;font-size:12px;color:#667085;line-height:1.8}
+.foot{display:flex;gap:10px;margin-top:12px;align-items:center}
+.foot button{background:#0d1117;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:13px;
+  cursor:pointer;font-family:inherit;font-weight:600}
+.foot span{color:var(--sub);font-size:12.5px}
+
+/* ===== 可读性校准 v2（2026-11-10） ===== */
+body{font-size:15px !important}
+td,th,li,dd,dt,p{font-size:14px !important}
+th{font-size:12.5px !important}
+.num{font-size:14px !important}
+.mono,code{font-size:12.5px !important}
+.meta,.cnt,.sub,.s,.d,.d2,.c,.m,.why,.sug,.quote,.rb,.bd,.diag,.n2,.g2,.rp,.ph,
+.tag,.badge,.lvl,.lv,.pill,.src,.src6,.extm,.f,.u,.lab,.k2,.w,.g,.h2,.c2,.ttl,
+.cnt2,.lbl,.val2,.note2,.desc,.tip,.sub2{font-size:13px !important}
+.txt,.cb,.rb,.why,.bd,.pain,.rules,.qa,.align,.b,.g2,.note,.quote,.bd2,.body2{line-height:1.8 !important}
+.quote,.why,.sug,.rb,.bd,.pain,.rules,.qa,.align{max-width:1180px}
+
+/* ===== 可读性校准 v2b ===== */
+.txt,.diag,.bd,.rb,.why,.sug,.quote,.it,.li,.dr,.ev,.cb,.q,.dd2,.g2,.body,.note,.ad,.st,.w{font-size:14px !important}
+.doc p,.doc li,.q,.it,.li,.txt,.bd,.rb,.why,.quote,.sug,.pain,.rules,.qa,.align,.cb,.g2,.body,.note,.ins .bd,.st .w{max-width:1180px}
+.line,.ln2,.li .t2,.dr .n2,.mb .it,.mb .it b{font-size:14px !important}
+
+/* ===== 行级元素恢复满宽 ===== */
+.dr,.ev,.li,.it,.row,.rec,.cmpr,.band,.fld,.tr,.td2,.dr2,.qtr{max-width:none !important}
+
+/* ===== 微标签下限 12.5px ===== */
+.b-st,.b-st.dup,.b-no,.c1,.c3,.c2,.k2,.v2,.fld .v,.fld .k,.tag,.badge,.lvl,.lv,
+.r3 .t,.op .t,.mb .it .u,.chip,.extm,.ph,.src,.src6{font-size:12.5px !important}
+
+/* ===== 微标签回正 13px ===== */
+.tag,.badge,.lvl,.lv,.src,.src6,.extm,.ph,.pill{font-size:13px !important}
+</style>
+
+
+
+
+
+
+
+<style id="io-style">
+.io-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;padding:6px 13px;
+  border-radius:7px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap}
+.io-btn:hover{background:rgba(255,255,255,.22)}
+.io-btn .dot2{display:inline-block;width:6px;height:6px;border-radius:50%;background:#12B76A;margin-right:6px;
+  vertical-align:1px}
+.io-btn.off .dot2{background:#98A2B3}
+.io-mask{position:fixed;inset:0;background:rgba(13,17,23,.55);display:none;align-items:center;
+  justify-content:center;z-index:999}
+.io-mask.on{display:flex}
+.io-box{width:800px;max-height:86vh;background:#fff;border-radius:12px;display:flex;flex-direction:column;
+  overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.io-h{padding:15px 20px;border-bottom:1px solid #e3e6ea;display:flex;align-items:center;gap:10px}
+.io-h .t{font-size:15px;font-weight:700}
+.io-h .x{margin-left:auto;cursor:pointer;color:#98a2b3;font-size:19px;line-height:1}
+.io-h .x:hover{color:#111418}
+.io-pv{margin:12px 20px 0;background:#F0FDF4;border:1px solid #bbf7d0;color:#14532D;
+  border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.7}
+.io-svc{margin:8px 20px 0;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 12px;
+  background:#f2f4f7;color:#667085}
+.io-svc.on{background:#EFF8FF;color:#175CD3}
+.io-svc.off{background:#FFFAEB;color:#B54708}
+.io-body{padding:14px 20px 20px;overflow:auto}
+.io-tabs{display:flex;gap:6px;background:#f2f4f7;border-radius:8px;padding:3px;margin-bottom:14px}
+.io-tabs button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;font-size:13px;
+  cursor:pointer;font-family:inherit;color:#667085}
+.io-tabs button.on{background:#fff;color:#111418;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.io-pane{display:none}
+.io-pane.on{display:block}
+.io-drop{border:2px dashed #d0d5dd;border-radius:10px;padding:24px;text-align:center;color:#667085;
+  font-size:13px;cursor:pointer;transition:.2s;background:#fbfcfd}
+.io-drop:hover,.io-drop.over{border-color:#165DFF;background:#F5F9FF;color:#175CD3}
+.io-drop b{display:block;font-size:14px;color:#111418;margin-bottom:5px}
+.io-drop .sub{font-size:11.5px;margin-top:6px;color:#98a2b3}
+.io-ta{width:100%;height:170px;border:1px solid #e3e6ea;border-radius:9px;padding:11px 13px;font-size:12.5px;
+  font-family:Consolas,monospace;line-height:1.7;resize:vertical;outline:none}
+.io-ta:focus{border-color:#165DFF}
+.io-tip{font-size:11.5px;color:#98a2b3;margin-top:7px;line-height:1.7}
+.io-cols{margin-top:14px;border:1px solid #e3e6ea;border-radius:9px;overflow:hidden}
+.io-cols .hd{background:#f9fafb;padding:8px 12px;font-size:11.5px;color:#667085;border-bottom:1px solid #e3e6ea}
+.io-cols table{width:100%;border-collapse:collapse;font-size:12px}
+.io-cols td{padding:7px 12px;border-bottom:1px solid #f2f4f7}
+.io-cols select{border:1px solid #d0d5dd;border-radius:6px;padding:4px 8px;font-size:12px;font-family:inherit;
+  min-width:160px;background:#fff}
+.io-cols .st{font-size:11px;color:#067647;font-weight:700}
+.io-cols .st.no{color:#B42318}
+.io-foot{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f2f4f7}
+.io-go{background:#165DFF;color:#fff;border:0;padding:11px 22px;border-radius:8px;font-size:13.5px;
+  font-weight:700;cursor:pointer;font-family:inherit}
+.io-go:hover{background:#0f4fe0}
+.io-go:disabled{background:#c7d2fe;cursor:default}
+.io-tpl{background:#fff;border:1px solid #e3e6ea;color:#344054;padding:9px 16px;border-radius:8px;
+  font-size:12.5px;cursor:pointer;font-family:inherit}
+.io-msg{margin-left:auto;font-size:12.5px}
+.io-msg.ok{color:#067647}.io-msg.err{color:#B42318}
+.io-msg.run{color:#175CD3}
+.io-tagline{font-size:11px;color:#98a2b3;margin-left:auto}
+.io-arc{font-size:11.5px;color:#067647;margin-top:8px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>投标前合规筛选</div>
+  <nav class="steps">
+    <button data-s="1" class="on">1 拆招标文件</button>
+    <button data-s="2">2 六维评分</button>
+    <button data-s="3">3 投标决策</button>
+    <button data-s="4">4 三种走法</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="clock" id="clock">06:00</div>
+  <button class="ghost" id="reset">重置</button>
+</header>
+
+<main>
+  <section class="view on" id="v1">
+    <div class="hd">
+      <h1>标书两百多页，<em>真正能让你废标的只有两句</em></h1>
+      <p>先拆要素，再找否决条款。否决条款排在评分之前——中了它，后面的分数一分都不算。</p>
+    </div>
+    <div class="bar">
+      <button class="go" id="go">解析标书</button>
+      <div class="stat"><span>页数<b>218</b></span><span>要素<b>7 类</b></span><span>否决条款<b class="red">2</b></span></div>
+    </div>
+    <div class="sev7" id="sev7"></div>
+    <div class="notice" id="notice"></div>
+  </section>
+
+  <section class="view" id="v2">
+    <div class="hd">
+      <h1>六项打分，<em>没有哪一项能单独决定</em></h1>
+      <p>关系、方案、竞争、产能、战略、盈利。每项都有权重，加权之后才看总分。</p>
+    </div>
+    <div class="score" style="margin-top:12px">
+      <div class="panel"><h3>逐项评分<span class="cnt">1–5 分 · 权重见标签</span></h3>
+        <div class="rows" id="rows"></div></div>
+      <aside class="panel">
+        <div class="tot" id="tot"></div>
+        <div class="big2" id="why"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="v3">
+    <div class="hd">
+      <h1>结论是<em>有条件投标</em>，不是"先写着"</h1>
+      <p>三个缺口必须在开标前补齐。补齐之前，响应文件一个字都不要写。</p>
+    </div>
+    <div class="dec" style="margin-top:12px">
+      <div class="verdict" id="verdict"></div>
+      <aside class="panel">
+        <h3>这本标要花多少</h3>
+        <div class="costs">
+          <div class="b"><div class="k2">响应工时（4 人 · 8 小时）</div><div class="v2">32 小时</div></div>
+          <div class="b"><div class="k2">人力成本折算</div><div class="v2">¥12,800</div></div>
+          <div class="b"><div class="k2">距开标</div><div class="v2">28 天</div></div>
+          <div class="b" style="color:#B42318"><div class="k2">若命中否决条款</div><div class="v2" style="color:#B42318">全部作废</div></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="v4">
+    <div class="hd">
+      <h1>三条路，<em>摆在一起看</em></h1>
+      <p>决策不是"投不投"，是"以什么条件投"。</p>
+    </div>
+    <div class="cmp3" style="margin-top:12px" id="cmp3"></div>
+    <div class="foot">
+      <button id="csv">导出投标决策简报（CSV）</button>
+      <span>结论页一页纸，附评分与缺口，供决策会使用。</span>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================= 数据 ================= */
+const ELEMENTS = [
+  { t: "招标概览", b: "某港口集团　<b>QD32/5t 双梁桥式起重机 3 台</b><br>预算 1,850 万元　交付期 8 个月" },
+  { t: "资质要求", b: "特种设备制造许可证 <b>A 级</b><br>ISO 9001　近三年同类业绩 <b>≥ 3 项</b>" },
+  { t: "评分标准", b: "技术 50 分　商务 30 分　价格 20 分<br>技术分低于 35 分不进入商务评审" },
+  { t: "投标文件清单", b: "投标函、技术方案、商务报价、业绩证明、财务报表、授权书等 <b>11 项</b>" },
+  { t: "关键时间", b: "购买标书 11-12 截止<br>答疑 11-20　投标截止 <b>12-08 09:00</b>" },
+  { t: "联系方式", b: "招标代理：某国际招标有限公司<br>项目联系人 王工" },
+  { t: "否决条款 ①", b: "<b>未提供近三年同类项目业绩合同原件扫描件的，作废标处理。</b>", kill: true },
+  { t: "否决条款 ②", b: "<b>投标报价超过最高限价 1,850 万元的，作废标处理。</b>", kill: true }
+];
+
+const CRIT = [
+  { n: "客户关系", w: 0.15, s: 3, why: "新客户，仅一次技术交流，无历史合作" },
+  { n: "方案匹配", w: 0.20, s: 4, why: "QD32/5t 为成熟机型，技术方案无短板" },
+  { n: "竞争地位", w: 0.20, s: 2, why: "已知科尼、三一参与；本地无代理，服务响应承诺吃亏" },
+  { n: "产能与交期", w: 0.20, s: 2, why: "要求 8 个月，当前排产已排至 9 个月，需插单" },
+  { n: "战略价值", w: 0.10, s: 4, why: "港口集团标杆客户，中标后可复制到同类码头" },
+  { n: "盈利性", w: 0.15, s: 3, why: "按标准成本测算毛利约 12%，低于 18% 目标" }
+];
+
+const GAPS = [
+  { t: "业绩证明不足 3 项", d: "否决条款 ① 要求近三年同类项目业绩合同原件扫描件 ≥3 项，现有可提供 2 项。需确认港机项目能否计入「同类」。这条不解决，标书直接废。" },
+  { t: "交期缺口 1 个月", d: "要求 8 个月交付，当前排产 9 个月。需生产部在 11 月 20 日前确认插单方案，否则技术分中的工期响应项会被扣分，且存在履约违约风险。" },
+  { t: "毛利低于目标 6 个点", d: "测算毛利 12%，低于 18% 目标。需商务确认可通过方案减配（如涂装等级、备件包）补回，或在报价中明确偏离项。" }
+];
+
+let total = CRIT.reduce((s, c) => s + c.s * c.w, 0) * 20;
+
+/* ================= 渲染 ================= */
+function renderElements(){
+  document.getElementById("sev7").innerHTML = ELEMENTS.map(e =>
+    '<div class="el' + (e.kill ? " kill" : "") + '"><div class="t">' + e.t + '</div>' +
+    '<div class="b">' + e.b + '</div></div>').join("");
+  document.getElementById("notice").innerHTML =
+    '<b>否决条款必须排在评分之前。</b>两条否决条款任意命中一条，投标文件直接作废——' +
+    '这时候再讨论"我们的技术方案比对手好 5 分"没有意义。系统先过否决，再进入评分。';
+}
+
+function renderScore(){
+  document.getElementById("rows").innerHTML = CRIT.map(c => {
+    const col = c.s >= 4 ? "#12B76A" : c.s >= 3 ? "#F79009" : "#D92D20";
+    return '<div class="r"><div class="h"><span>' + c.n + '</span>' +
+      '<span class="w">权重 ' + Math.round(c.w * 100) + '%</span>' +
+      '<span class="s">' + c.s + ' / 5　加权 ' + (c.s * c.w * 20).toFixed(1) + '</span></div>' +
+      '<div class="tr"><div class="fi" style="width:' + (c.s / 5 * 100) + '%;background:' + col + '"></div></div>' +
+      '<div class="why">' + c.why + '</div></div>';
+  }).join("");
+  document.getElementById("tot").innerHTML =
+    '<div class="n" style="color:' + (total >= 70 ? "#12B76A" : total >= 55 ? "#F79009" : "#D92D20") + '">' +
+    total.toFixed(0) + '</div><div class="t">加权总分（满分 100）</div>' +
+    '<div class="g">投标门槛 70 分 · 本次未达</div>';
+  document.getElementById("why").innerHTML =
+    '总分没到门槛，但<b>也不是干脆不投</b>。<br><br>' +
+    '拖后腿的是竞争地位与产能，这两项<b>不是产品问题</b>，是资源和时点问题；' +
+    '而战略价值这一项撑住了——港口集团的标杆项目，中了能复制。';
+}
+
+function renderDecision(){
+  document.getElementById("verdict").innerHTML =
+    '<div class="vt">有条件投标</div>' +
+    '<div class="vs">三个缺口，开标前（12-08）补齐。补齐之前不启动响应文件编制——' +
+    '一旦动笔，32 小时就沉进去了，那时候再说不投，是最贵的决定。</div>' +
+    GAPS.map((g, i) =>
+      '<div class="gap"><div class="g1"><span class="no">' + (i + 1) + '</span>' + g.t + '</div>' +
+      '<div class="g2">' + g.d + '</div></div>').join("") +
+    '<div style="margin-top:14px;background:#EFF8FF;border-left:4px solid #165DFF;border-radius:0 8px 8px 0;' +
+    'padding:12px 15px;font-size:12.5px;line-height:1.85;color:#175CD3">' +
+    '补齐三个缺口后，产能项由 2 分升至 4 分，总分 66——<b>仍未达 70</b>。' +
+    '所以这不是「补完就投」，是「补完后由决策会再判一次」。评分给依据，不给结论。</div>' +
+    '<div class="warn2">「有条件」不是「那就先写着」。条件没补齐就开工，等于用 32 小时赌一个可能被废标的标。</div>';
+}
+
+function renderCompare(){
+  const data = [
+    ["先补缺口再投", "win",
+      "业绩缺口补齐后进入评审。<br>技术分有把握进前二，商务分受本地服务承诺拖累。<br><b>预计中标概率 35%</b>。",
+      "投入 32 小时　·　中标后毛利 12%<br>若不中，损失 32 小时"],
+    ["不补直接投", "bad",
+      "业绩只有 2 项，命中<b>否决条款 ①</b>。<br>无论技术方案多好，<b>投标文件直接作废</b>。",
+      "投入 32 小时　·　中标概率 0<br>损失 32 小时 + 一次投标记录"],
+    ["本轮不投", "bad2",
+      "把 32 小时投给另一单已知胜率 60% 的港机项目。<br>与客户保持技术交流，争取下一轮。",
+      "投入 0　·　保留客户关系<br>机会成本：放弃标杆案例"]
+  ];
+  document.getElementById("cmp3").innerHTML = data.map(([t, cls, m, ft]) =>
+    '<div class="sc2 ' + cls + '"><div class="h">' + t + '</div><div class="m">' + m + '</div>' +
+    '<div class="ft">' + ft + '</div></div>').join("");
+}
+
+document.getElementById("csv").addEventListener("click", () => {
+  const rows = [["项目", "内容"]];
+  ELEMENTS.forEach(e => rows.push([e.t.replace(/<[^>]+>/g, ""), e.b.replace(/<[^>]+>/g, "")]));
+  rows.push(["——", "——"]);
+  CRIT.forEach(c => rows.push(["评分·" + c.n, c.s + "/5（权重 " + Math.round(c.w * 100) + "%）" + c.why]));
+  rows.push(["加权总分", total.toFixed(0) + " / 100"]);
+  rows.push(["决策", "有条件投标"]);
+  GAPS.forEach((g, i) => rows.push(["缺口" + (i + 1), g.t + "：" + g.d]));
+  const csv = "﻿" + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "投标决策简报.csv"; a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+function goStep(n){
+  document.querySelectorAll(".steps button").forEach(b => b.classList.toggle("on", +b.dataset.s === n));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v" + n));
+  if (n === 2) renderScore();
+  if (n === 3) renderDecision();
+  if (n === 4) renderCompare();
+}
+document.querySelectorAll(".steps button").forEach(b => b.addEventListener("click", () => goStep(+b.dataset.s)));
+
+let left = 360;
+setInterval(() => {
+  left = Math.max(0, left - 1);
+  const el = document.getElementById("clock");
+  el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  el.classList.toggle("warn", left <= 60);
+}, 1000);
+
+document.getElementById("reset").addEventListener("click", () => location.reload());
+document.addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") location.reload();
+  if (e.key >= "1" && e.key <= "4") goStep(+e.key);
+});
+
+renderElements(); renderScore(); renderDecision(); renderCompare();
+const hs = parseInt((location.hash || "").replace("#", ""), 10);
+if (hs >= 1 && hs <= 4) goStep(hs);
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+<script id="io-spec">
+window.__IO_SPEC = {
+  mode: 'text',
+  pasteHint: '把招标公告或招标文件要点粘进来，系统会自动挑出「否决条款」和「资质要求」，并对照企业资质库判断。',
+  applyText: function(text){
+    var lines = text.split(/\n+/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length > 6; });
+    if(!lines.length) throw new Error('没有识别到内容');
+    var lib = null;
+    try{
+      var x = new XMLHttpRequest();
+      x.open('GET', '/本地库/资质库.json', false); x.send(null);
+      if(x.status === 200) lib = JSON.parse(x.responseText);
+    }catch(e){}
+    var ours = lib ? (lib['资质']||[]).concat(Object.keys(lib['认证']||{}).filter(function(k){
+      return lib['认证'][k] && lib['认证'][k].indexOf('未取得') < 0; })) : [];
+    ELEMENTS.length = 0;
+    var kills = 0, met = 0, tot = 0;
+    lines.forEach(function(s){
+      var t = '其他', kill = false, note = '';
+      if(/废标|否决|无效投标|不予受理/.test(s)){ t='否决条款'; kill=true; kills++; }
+      else if(/资质|资格|许可证|认证|业绩|注册资本/.test(s)){ t='资质要求'; }
+      else if(/预算|限价|金额|万元/.test(s)) t='招标概览';
+      else if(/截止|开标|答疑|报名|时间/.test(s)) t='关键时间';
+      else if(/评分|评标|分值|权重/.test(s)) t='评分标准';
+      else if(/清单|文件组成|须提交|应提交/.test(s)) t='投标文件清单';
+      if(t === '资质要求' && lib){
+        tot++;
+        var ok = ours.some(function(o){ return s.indexOf(o) >= 0; });
+        var need = s.match(/(\d+)\s*项|不少于\s*(\d+)|(\d+)\s*个/);
+        if(!ok && need && lib['业绩']){
+          var n = parseInt(need[1] || need[2] || need[3], 10) || 0;
+          var have = 0; Object.keys(lib['业绩']).forEach(function(k){ if(s.indexOf(k) >= 0) have = lib['业绩'][k]; });
+          ok = have >= n;
+          note = ok ? ('　业绩已有 ' + have + ' 项，满足') : ('　业绩仅 ' + have + ' 项，不足 ' + n + ' 项');
+        } else note = ok ? '　与资质库匹配' : '　资质库中未找到对口资质';
+        if(ok) met++;
+      }
+      ELEMENTS.push({ t: t + ' ' + (ELEMENTS.length+1), b: s + note, kill: kill });
+    });
+    renderElements(); goStep(1);
+    var msg = '已拆出 ' + ELEMENTS.length + ' 条要素，否决条款 ' + kills + ' 条';
+    if(lib){ msg += '；资质要求 ' + tot + ' 条中满足 ' + met + ' 条'; }
+    else { msg += '；未连上资质库，资质匹配未判断'; }
+    return msg;
+  }
+};
+</script>
+
+
+<script id="io-script">
+(function(){
+  var SPEC = window.__IO_SPEC || null;
+  var SVC = 'http://127.0.0.1:8765';
+  var alive = null, lastSrc = { name: '', kind: '' };
+
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+
+  function mount(){
+    var top=document.querySelector('.top'); if(!top||document.getElementById('io-btn')) return;
+    var b=el('button','io-btn off','<span class="dot2"></span>导入数据');
+    b.id='io-btn'; b.title='载入你自己的文件，全部在本机处理';
+    var anchor=document.getElementById('reset');
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(b,anchor);
+    else top.appendChild(b);
+    b.addEventListener('click',open);
+    ping(function(ok){
+      b.classList.toggle('off', !ok);
+      b.title = ok ? '本机转换服务已连接：支持 PDF / 图片 / Word / Excel / 录音'
+                   : '仅支持 CSV/TXT；要转换 PDF、图片、语音，请先运行 启动.bat';
+    });
+  }
+
+  function ping(cb){
+    if(alive !== null){ if(cb) cb(alive); return alive; }
+    fetch(SVC + '/api/ping').then(function(r){return r.json();})
+      .then(function(j){ alive = !!(j && j.ok); if(cb) cb(alive); })
+      .catch(function(){ alive = false; if(cb) cb(false); });
+    return null;
+  }
+
+  var mask;
+  function open(){
+    if(!SPEC){alert('本页未配置数据接口');return;}
+    if(mask){mask.classList.add('on'); refreshSvc(); return;}
+    mask=el('div','io-mask');
+    mask.innerHTML=
+      '<div class="io-box">'+
+      '<div class="io-h"><span class="t">导入你的数据</span>'+
+      '<span class="io-tagline">本地处理 · 不上传 · 不联网</span>'+
+      '<span class="x" id="io-x">×</span></div>'+
+      '<div class="io-pv">文件只在你本机浏览器与本机服务之间流转，不经过任何外部服务器；分析结果自动写入本地「留档」文件夹。</div>'+
+      '<div class="io-svc" id="io-svc">正在检测本机转换服务…</div>'+
+      '<div class="io-body">'+
+      '<div class="io-tabs"><button data-p="file" class="on">上传文件</button>'+
+      '<button data-p="paste">粘贴内容</button></div>'+
+      '<div class="io-pane on" id="io-p-file">'+
+      '<div class="io-drop" id="io-drop"><b>点击选择文件，或把文件拖进来</b>'+
+      'CSV / TSV / TXT　·　PDF　·　Word　·　Excel　·　PPT　·　图片　·　录音'+
+      '<div class="sub">也可直接从 Excel 复制表格粘贴</div></div>'+
+      '<input type="file" id="io-input" style="display:none" multiple>'+
+      '</div>'+
+      '<div class="io-pane" id="io-p-paste">'+
+      '<textarea class="io-ta" id="io-text" placeholder="'+(SPEC.pasteHint||'把内容粘贴到这里')+'"></textarea>'+
+      '<div class="io-tip">从 Excel 选中区域直接 Ctrl+V 也可以，制表符会自动识别。</div>'+
+      '</div>'+
+      '<div id="io-cols"></div>'+
+      '<div class="io-foot">'+
+      '<button class="io-go" id="io-run" disabled>开始分析</button>'+
+      '<button class="io-tpl" id="io-tpl">下载模板</button>'+
+      '<span class="io-msg" id="io-msg"></span>'+
+      '</div>'+
+      '<div class="io-arc" id="io-arc"></div>'+
+      '</div></div>';
+    document.body.appendChild(mask);
+    document.getElementById('io-x').onclick=close;
+    mask.addEventListener('click',function(e){if(e.target===mask)close();});
+    mask.querySelectorAll('.io-tabs button').forEach(function(b){
+      b.onclick=function(){
+        mask.querySelectorAll('.io-tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+        document.getElementById('io-p-file').classList.toggle('on',b.dataset.p==='file');
+        document.getElementById('io-p-paste').classList.toggle('on',b.dataset.p==='paste');
+      };
+    });
+    var drop=document.getElementById('io-drop'), inp=document.getElementById('io-input');
+    drop.onclick=function(){inp.click();};
+    drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=function(){drop.classList.remove('over');};
+    drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');readFiles(e.dataTransfer.files);};
+    inp.onchange=function(){readFiles(inp.files);};
+    document.getElementById('io-text').oninput=function(){
+      var t=this.value.trim();
+      if(t){ ingestText(t); lastSrc={name:'粘贴内容',kind:'paste'}; }
+      else { parsed=null; document.getElementById('io-run').disabled=true; }
+    };
+    document.getElementById('io-run').onclick=run;
+    document.getElementById('io-tpl').onclick=downloadTpl;
+    mask.classList.add('on');
+    refreshSvc();
+  }
+  function refreshSvc(){
+    var b=document.getElementById('io-svc'); if(!b) return;
+    ping(function(ok){
+      if(ok){ b.className='io-svc on'; b.innerHTML='本机转换服务已连接：PDF、图片、Word、Excel、PPT、录音都能直接读。'; }
+      else { b.className='io-svc off'; b.innerHTML='未检测到本机转换服务。CSV / TXT 仍可直接读；'+
+        '要转换 PDF、图片、语音，请先双击运行同目录下的「启动.bat」。'; }
+    });
+  }
+  function close(){ if(mask) mask.classList.remove('on'); }
+
+  var NATIVE = {csv:1,tsv:1,txt:1,md:1,json:1,log:1};
+  function readFiles(files){
+    if(!files||!files.length) return;
+    var arr=[].slice.call(files);
+    var allNative = arr.every(function(f){ var e=(f.name.split('.').pop()||'').toLowerCase(); return NATIVE[e]; });
+    if(allNative){ readNative(arr); } else { readViaService(arr); }
+  }
+  function readNative(arr){
+    var out=[], left=arr.length;
+    arr.forEach(function(f,i){
+      var r=new FileReader();
+      r.onload=function(){
+        out[i]=r.result;
+        if(--left===0){ ingestText(arr.length===1?out[0]:out.join('\n\n'));
+          lastSrc={name:arr.map(function(x){return x.name;}).join('、'),kind:'file'}; }
+      };
+      r.onerror=function(){ if(--left===0) ingestText(out.join('\n\n')); };
+      r.readAsText(f,'UTF-8');
+    });
+  }
+  function readViaService(arr){
+    renderMsg('正在本机转换 ' + arr.length + ' 个文件…','run');
+    var texts=[], tables=[], done=0, fail=[];
+    arr.forEach(function(f){
+      fetch(SVC+'/api/convert',{
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(f.name)},
+        body:f
+      }).then(function(r){return r.json();}).then(function(j){
+        if(j && j.ok){ if(j.kind==='table') tables.push(j); else texts.push(j.text||''); }
+        else { fail.push(f.name+'：'+((j&&j.error)||'转换失败')); }
+      }).catch(function(){ fail.push(f.name+'：本机服务未响应'); })
+        .finally(function(){
+          if(++done < arr.length) return;
+          if(tables.length && SPEC.mode!=='text'){
+            var t=tables[0];
+            parsed={type:'table',headers:t.headers,rows:t.rows};
+            headers=t.headers; rows=t.rows; mapping={};
+            document.getElementById('io-run').disabled=false; buildMap();
+            renderMsg('已转换「'+t.name+'」，共 '+t.rows.length+' 行','ok');
+            lastSrc={name:t.name,kind:'file'};
+          } else if(texts.length){
+            ingestText(texts.join('\n\n'));
+            renderMsg('已转换 '+texts.length+' 个文件，共 '+texts.join('').length+' 字','ok');
+            lastSrc={name:arr[0].name,kind:'file'};
+          } else {
+            renderMsg(fail.length?fail[0]:'没有可用的内容','err');
+          }
+        });
+    });
+  }
+
+  function stripBom(t){ return (t||'').replace(/^﻿/, '').replace(/﻿/g, ''); }
+  function splitRows(text){
+    var lines=text.replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim()!=='';});
+    if(!lines.length) return null;
+    var sep = (lines[0].indexOf('\t')>=0) ? '\t' : (lines[0].indexOf(',')>=0 ? ',' : null);
+    if(!sep) return null;
+    return lines.map(function(l){ return sep==='\t' ? l.split('\t') : parseCsvLine(l); });
+  }
+  function parseCsvLine(line){
+    var out=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){
+      var ch=line[i];
+      if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else { if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; }
+    }
+    out.push(cur); return out;
+  }
+
+  var parsed=null, headers=null, rows=null, mapping={};
+  function ingestText(text){
+    text = stripBom(text || '');
+    parsed=null; headers=null; rows=null;
+    if(SPEC.mode==='text'){ parsed={type:'text',text:text}; renderMsg('已读取 '+text.length+' 字','ok'); }
+    else {
+      var r=splitRows(text);
+      if(!r||r.length<2){
+        if(text.length>40){ parsed={type:'text',text:text}; renderMsg('未识别为表格，按纯文本处理（'+text.length+' 字）','ok'); }
+        else { parsed=null; renderMsg('没识别到表格结构，请确认是 CSV 或从 Excel 复制的表格','err'); }
+      } else {
+        headers=r[0].map(function(h){return stripBom(h||'').trim();});
+        rows=r.slice(1);
+        parsed={type:'table',headers:headers,rows:rows};
+        renderMsg('识别到 '+rows.length+' 行、'+headers.length+' 列','ok');
+      }
+    }
+    document.getElementById('io-run').disabled=!parsed;
+    buildMap();
+  }
+  function renderMsg(t,cls){ var m=document.getElementById('io-msg'); if(m){m.textContent=t;m.className='io-msg '+cls;} }
+
+  function buildMap(){
+    var box=document.getElementById('io-cols');
+    if(!box) return;
+    if(!parsed||parsed.type!=='table'||!SPEC.cols||!SPEC.cols.length){ box.innerHTML=''; return; }
+    mapping={};
+    var html='<div class="io-cols"><div class="hd">把表格的列对应到系统需要的字段（已自动匹配，可手动修改）</div><table>';
+    SPEC.cols.forEach(function(c){
+      var hit=headers.findIndex(function(h){ return h.indexOf(c)>=0||c.indexOf(h)>=0; });
+      mapping[c]=hit;
+      html+='<tr><td style="width:180px">'+c+(SPEC.optional&&SPEC.optional.indexOf(c)>=0?'（可选）':'')+'</td><td>'+
+        '<select data-c="'+c+'"><option value="-1">— 未对应 —</option>'+
+        headers.map(function(h,i){return '<option value="'+i+'"'+(i===hit?' selected':'')+'>'+h+'</option>';}).join('')+
+        '</select></td><td><span class="st'+(hit>=0?'':' no')+'" id="st-'+c+'">'+(hit>=0?'已匹配':'未匹配')+'</span></td></tr>';
+    });
+    html+='</table></div>';
+    box.innerHTML=html;
+    box.querySelectorAll('select').forEach(function(s){
+      s.onchange=function(){
+        mapping[s.dataset.c]=parseInt(s.value,10);
+        var st=document.getElementById('st-'+s.dataset.c);
+        st.className='st'+(s.value!=='-1'?'':' no');
+        st.textContent=s.value!=='-1'?'已匹配':'未匹配';
+      };
+    });
+  }
+
+  function run(){
+    try{
+      var msg, payload=null, count=0;
+      if(parsed.type==='text'){
+        msg=SPEC.applyText(parsed.text);
+        payload=parsed.text.slice(0,200000); count=parsed.text.length;
+      } else {
+        var objs=rows.map(function(r){
+          var o={}; headers.forEach(function(h,i){ o[h]=(r[i]||'').trim(); }); return o;
+        });
+        msg=SPEC.apply(mapping, headers, objs);
+        payload=objs.slice(0,2000); count=objs.length;
+      }
+      renderMsg(msg||'完成','ok');
+      archive(msg, payload, count);
+      setTimeout(close,900);
+    }catch(e){ renderMsg('出错：'+e.message,'err'); }
+  }
+
+  function archive(summary, payload, count){
+    var page = (document.title || '未命名').replace(/\s+/g,'');
+    fetch(SVC+'/api/save',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ page: page, filename: lastSrc.name || '粘贴内容', kind: lastSrc.kind,
+                             summary: String(summary||''), count: count, payload: payload })
+    }).then(function(r){return r.json();}).then(function(j){
+      var a=document.getElementById('io-arc');
+      if(j&&j.ok&&a) a.innerHTML='已留档：'+j.path;
+    }).catch(function(){
+      var a=document.getElementById('io-arc');
+      if(a) a.textContent='未连接本机服务，本次结果未留档（运行 启动.bat 后自动留档）';
+    });
+  }
+
+  function downloadTpl(){
+    var cols=(SPEC.mode==='text')?['文本内容']:(SPEC.cols||[]);
+    var csv='﻿'+cols.join(',')+'\r\n'+cols.map(function(){return '';}).join(',');
+    var b=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(b);
+    a.download='导入模板_'+cols.length+'列.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount);
+  else mount();
+})();
+</script>
+
+</body>
+</html>
