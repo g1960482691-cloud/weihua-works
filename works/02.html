@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>售后报修智能录单</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","PingFang SC","Source Han Sans SC",sans-serif;background:#eef1f5;color:#111418;
+     -webkit-font-smoothing:antialiased;overflow:hidden}
+:root{--ink:#111418;--sub:#5b6472;--line:#e3e6ea;--card:#fff;--bg:#eef1f5;
+      --blue:#165DFF;--red:#D92D20;--amber:#F79009;--green:#12B76A;--violet:#7A5AF8}
+.top{height:60px;background:#0d1117;color:#fff;display:flex;align-items:center;gap:22px;padding:0 22px;position:relative;z-index:10}
+.brand{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+.steps{display:flex;gap:6px;margin-left:8px}
+.steps button{background:rgba(255,255,255,.07);color:#9aa4b2;border:0;padding:7px 14px;border-radius:7px;
+  font-size:13px;cursor:pointer;font-family:inherit;transition:.18s}
+.steps button:hover{background:rgba(255,255,255,.13);color:#fff}
+.steps button.on{background:#fff;color:#0d1117;font-weight:700}
+.sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:#8b95a3;letter-spacing:1px}
+.clock.warn{color:#F79009}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:#c3cad4;padding:6px 12px;
+  border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit}
+.ghost:hover{border-color:rgba(255,255,255,.45);color:#fff}
+main{height:calc(100vh - 60px);position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;padding:18px 22px;overflow:hidden}
+.view.on{display:flex}
+
+/* ---------- 一、接电话 ---------- */
+.call{display:grid;grid-template-columns:1fr 380px;gap:16px;flex:1;min-height:0}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;
+       overflow:hidden;min-height:0}
+.panel h3{font-size:13px;font-weight:700;padding:11px 14px;border-bottom:1px solid var(--line);color:#344054;
+          display:flex;align-items:center;gap:8px}
+.panel h3 .cnt{margin-left:auto;font-weight:400;font-size:11.5px;color:#98a2b3}
+.callbar{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);
+         background:#fbfcfd;font-size:13px}
+.live{display:flex;align-items:center;gap:7px;color:var(--red);font-weight:700;font-size:12.5px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--red);animation:blink 1.1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+.wave{display:flex;align-items:center;gap:2px;height:18px}
+.wave b{width:2px;background:#c7d2fe;border-radius:1px;animation:w .9s infinite ease-in-out}
+@keyframes w{0%,100%{height:4px}50%{height:16px}}
+.btn{background:#0d1117;color:#fff;border:0;padding:7px 14px;border-radius:7px;font-size:12.5px;
+     cursor:pointer;font-family:inherit}
+.btn:hover{background:#22282f}
+.btn.lite{background:#fff;color:#344054;border:1px solid var(--line)}
+.btn.lite:hover{border-color:#98a2b3}
+.subs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.bub{max-width:82%;padding:9px 13px;border-radius:11px;font-size:13.5px;line-height:1.65;animation:pop .22s}
+@keyframes pop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.bub.c{background:#eff4ff;border:1px solid #dbe6ff;align-self:flex-start;border-bottom-left-radius:4px}
+.bub.s{background:#f4f6f8;border:1px solid #e7eaee;align-self:flex-end;border-bottom-right-radius:4px}
+.bub .who{font-size:11px;color:#98a2b3;margin-bottom:3px}
+.fields{flex:1;overflow:auto;padding:6px 0}
+.fld{display:flex;align-items:flex-start;gap:10px;padding:9px 14px;border-bottom:1px solid #f2f4f7}
+.fld:last-child{border-bottom:0}
+.fld .k{width:76px;flex:none;font-size:12.5px;color:#667085;padding-top:1px}
+.fld .v{flex:1;font-size:13px;color:#cdd3dc;min-height:19px;word-break:break-all}
+.fld.have .v{color:var(--ink);font-weight:600}
+.fld.have{background:#f7fdfa}
+.fld.flash{animation:flash .8s}
+@keyframes flash{0%{background:#d1fadf}100%{background:#f7fdfa}}
+.fld .src{font-size:10.5px;color:#12B76A;background:#ECFDF3;padding:1px 6px;border-radius:4px;flex:none}
+.fld .src.kb{color:#175CD3;background:#EFF8FF}
+.ask{margin:10px 14px;padding:10px 12px;background:#FFFAEB;border:1px solid #fedf89;border-radius:8px;
+     font-size:12.5px;color:#B54708;display:none}
+.ask.on{display:block}
+.ask b{display:block;margin-bottom:3px;font-size:12px}
+
+/* ---------- 二、工单 ---------- */
+.tk{display:grid;grid-template-columns:1fr 340px;gap:16px;flex:1;min-height:0}
+.doc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px 26px;overflow:auto}
+.doc h2{font-size:18px;margin-bottom:4px}
+.doc .no{font-size:12px;color:#98a2b3;font-family:Consolas,monospace;margin-bottom:16px}
+.dl{display:grid;grid-template-columns:100px 1fr;gap:0}
+.dl dt{padding:8px 0;font-size:12.5px;color:#667085;border-bottom:1px dashed #eef0f3}
+.dl dd{padding:8px 0;font-size:13.5px;border-bottom:1px dashed #eef0f3;font-weight:600}
+.dl dd .tag{font-size:11px;font-weight:400;color:#B54708;background:#FFFAEB;padding:1px 7px;border-radius:4px;margin-left:7px}
+.cmp2{display:flex;flex-direction:column;gap:14px;justify-content:center}
+.bar{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.bar .lb{display:flex;justify-content:space-between;font-size:12.5px;color:#667085;margin-bottom:8px}
+.bar .lb b{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.track{height:12px;background:#f2f4f7;border-radius:6px;overflow:hidden}
+.fill{height:100%;border-radius:6px;width:0;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.fill.human{background:#d0d5dd}
+.fill.ai{background:var(--green)}
+.note{font-size:12px;color:#98a2b3;line-height:1.8;margin-top:2px}
+
+/* ---------- 三、知识 ---------- */
+.kbwrap{display:grid;grid-template-columns:1fr 340px;gap:16px;flex:1;min-height:0}
+.kbcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 24px;overflow:auto}
+.kbt{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:9px}
+.chip{font-size:11px;font-weight:400;color:#175CD3;background:#EFF8FF;padding:2px 8px;border-radius:5px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kw{font-size:12px;background:#f4f6f8;border:1px solid #e7eaee;color:#475467;padding:3px 9px;border-radius:6px}
+.kw.hi{background:#FEF3F2;border-color:#fecdca;color:#B42318}
+.para{font-size:13.5px;line-height:1.9;color:#344054}
+.para b{color:var(--ink)}
+
+/* ---------- 四、找同类 ---------- */
+.sim{display:grid;grid-template-columns:330px 1fr;gap:16px;flex:1;min-height:0}
+.small{font-size:13px;color:#475467;line-height:1.9;padding:14px 16px}
+.hit{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.hit .hd{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;margin-bottom:7px}
+.hit .sc{margin-left:auto;font-size:11.5px;color:var(--green);background:#ECFDF3;padding:2px 8px;border-radius:5px}
+.hit .bd{font-size:12.5px;color:#475467;line-height:1.8}
+.dsp{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px;flex:none}
+.dsp .h{font-size:12.5px;font-weight:700;margin-bottom:7px;color:#344054;display:flex;align-items:center;gap:8px}
+.dsp .h .c2{margin-left:auto;font-weight:400;font-size:11px;color:#98a2b3}
+.dsp .c{display:flex;align-items:center;gap:9px;font-size:12px;padding:5px 6px;border-bottom:1px dashed #f2f4f7}
+.dsp .c:last-child{border-bottom:0}
+.dsp .c .nm{font-weight:700;width:60px;flex:none}
+.dsp .c .m{color:#667085;flex:1;font-size:11.5px}
+.dsp .c .ok{font-size:11px;color:#067647;font-weight:700}
+.dsp .c.best{background:#F0FDF4;border-radius:6px;border-bottom:0}
+.dsp .c.best .nm{color:#065F46}
+.rec{margin-top:6px;background:#0d1117;color:#fff;border-radius:10px;padding:16px 18px}
+.rec .t{font-size:12px;color:#8b95a3;margin-bottom:8px}
+.rec .m{font-size:14px;line-height:1.85;font-weight:600}
+
+/* ===== 可读性校准 v2（2026-11-10） ===== */
+body{font-size:15px !important}
+td,th,li,dd,dt,p{font-size:14px !important}
+th{font-size:12.5px !important}
+.num{font-size:14px !important}
+.mono,code{font-size:12.5px !important}
+.meta,.cnt,.sub,.s,.d,.d2,.c,.m,.why,.sug,.quote,.rb,.bd,.diag,.n2,.g2,.rp,.ph,
+.tag,.badge,.lvl,.lv,.pill,.src,.src6,.extm,.f,.u,.lab,.k2,.w,.g,.h2,.c2,.ttl,
+.cnt2,.lbl,.val2,.note2,.desc,.tip,.sub2{font-size:13px !important}
+.txt,.cb,.rb,.why,.bd,.pain,.rules,.qa,.align,.b,.g2,.note,.quote,.bd2,.body2{line-height:1.8 !important}
+.quote,.why,.sug,.rb,.bd,.pain,.rules,.qa,.align{max-width:1180px}
+
+/* ===== 可读性校准 v2b ===== */
+.txt,.diag,.bd,.rb,.why,.sug,.quote,.it,.li,.dr,.ev,.cb,.q,.dd2,.g2,.body,.note,.ad,.st,.w{font-size:14px !important}
+.doc p,.doc li,.q,.it,.li,.txt,.bd,.rb,.why,.quote,.sug,.pain,.rules,.qa,.align,.cb,.g2,.body,.note,.ins .bd,.st .w{max-width:1180px}
+.line,.ln2,.li .t2,.dr .n2,.mb .it,.mb .it b{font-size:14px !important}
+
+/* ===== 行级元素恢复满宽 ===== */
+.dr,.ev,.li,.it,.row,.rec,.cmpr,.band,.fld,.tr,.td2,.dr2,.qtr{max-width:none !important}
+
+/* ===== 微标签下限 12.5px ===== */
+.b-st,.b-st.dup,.b-no,.c1,.c3,.c2,.k2,.v2,.fld .v,.fld .k,.tag,.badge,.lvl,.lv,
+.r3 .t,.op .t,.mb .it .u,.chip,.extm,.ph,.src,.src6{font-size:12.5px !important}
+
+/* ===== 微标签回正 13px ===== */
+.tag,.badge,.lvl,.lv,.src,.src6,.extm,.ph,.pill{font-size:13px !important}
+</style>
+
+
+
+
+
+<style id="io-style">
+.io-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;padding:6px 13px;
+  border-radius:7px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap}
+.io-btn:hover{background:rgba(255,255,255,.22)}
+.io-btn .dot2{display:inline-block;width:6px;height:6px;border-radius:50%;background:#12B76A;margin-right:6px;
+  vertical-align:1px}
+.io-btn.off .dot2{background:#98A2B3}
+.io-mask{position:fixed;inset:0;background:rgba(13,17,23,.55);display:none;align-items:center;
+  justify-content:center;z-index:999}
+.io-mask.on{display:flex}
+.io-box{width:800px;max-height:86vh;background:#fff;border-radius:12px;display:flex;flex-direction:column;
+  overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.io-h{padding:15px 20px;border-bottom:1px solid #e3e6ea;display:flex;align-items:center;gap:10px}
+.io-h .t{font-size:15px;font-weight:700}
+.io-h .x{margin-left:auto;cursor:pointer;color:#98a2b3;font-size:19px;line-height:1}
+.io-h .x:hover{color:#111418}
+.io-pv{margin:12px 20px 0;background:#F0FDF4;border:1px solid #bbf7d0;color:#14532D;
+  border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.7}
+.io-svc{margin:8px 20px 0;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 12px;
+  background:#f2f4f7;color:#667085}
+.io-svc.on{background:#EFF8FF;color:#175CD3}
+.io-svc.off{background:#FFFAEB;color:#B54708}
+.io-body{padding:14px 20px 20px;overflow:auto}
+.io-tabs{display:flex;gap:6px;background:#f2f4f7;border-radius:8px;padding:3px;margin-bottom:14px}
+.io-tabs button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;font-size:13px;
+  cursor:pointer;font-family:inherit;color:#667085}
+.io-tabs button.on{background:#fff;color:#111418;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.io-pane{display:none}
+.io-pane.on{display:block}
+.io-drop{border:2px dashed #d0d5dd;border-radius:10px;padding:24px;text-align:center;color:#667085;
+  font-size:13px;cursor:pointer;transition:.2s;background:#fbfcfd}
+.io-drop:hover,.io-drop.over{border-color:#165DFF;background:#F5F9FF;color:#175CD3}
+.io-drop b{display:block;font-size:14px;color:#111418;margin-bottom:5px}
+.io-drop .sub{font-size:11.5px;margin-top:6px;color:#98a2b3}
+.io-ta{width:100%;height:170px;border:1px solid #e3e6ea;border-radius:9px;padding:11px 13px;font-size:12.5px;
+  font-family:Consolas,monospace;line-height:1.7;resize:vertical;outline:none}
+.io-ta:focus{border-color:#165DFF}
+.io-tip{font-size:11.5px;color:#98a2b3;margin-top:7px;line-height:1.7}
+.io-cols{margin-top:14px;border:1px solid #e3e6ea;border-radius:9px;overflow:hidden}
+.io-cols .hd{background:#f9fafb;padding:8px 12px;font-size:11.5px;color:#667085;border-bottom:1px solid #e3e6ea}
+.io-cols table{width:100%;border-collapse:collapse;font-size:12px}
+.io-cols td{padding:7px 12px;border-bottom:1px solid #f2f4f7}
+.io-cols select{border:1px solid #d0d5dd;border-radius:6px;padding:4px 8px;font-size:12px;font-family:inherit;
+  min-width:160px;background:#fff}
+.io-cols .st{font-size:11px;color:#067647;font-weight:700}
+.io-cols .st.no{color:#B42318}
+.io-foot{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f2f4f7}
+.io-go{background:#165DFF;color:#fff;border:0;padding:11px 22px;border-radius:8px;font-size:13.5px;
+  font-weight:700;cursor:pointer;font-family:inherit}
+.io-go:hover{background:#0f4fe0}
+.io-go:disabled{background:#c7d2fe;cursor:default}
+.io-tpl{background:#fff;border:1px solid #e3e6ea;color:#344054;padding:9px 16px;border-radius:8px;
+  font-size:12.5px;cursor:pointer;font-family:inherit}
+.io-msg{margin-left:auto;font-size:12.5px}
+.io-msg.ok{color:#067647}.io-msg.err{color:#B42318}
+.io-msg.run{color:#175CD3}
+.io-tagline{font-size:11px;color:#98a2b3;margin-left:auto}
+.io-arc{font-size:11.5px;color:#067647;margin-top:8px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>售后报修智能录单</div>
+  <nav class="steps">
+    <button data-s="1" class="on">1 接电话</button>
+    <button data-s="2">2 出工单</button>
+    <button data-s="3">3 存知识</button>
+    <button data-s="4">4 找同类</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="clock" id="clock">06:00</div>
+  <button class="ghost" id="reset">重置</button>
+</header>
+
+<main>
+  <!-- 1 -->
+  <section class="view on" id="v1">
+    <div class="call">
+      <div class="panel">
+        <div class="callbar">
+          <span class="live"><i></i>通话中</span>
+          <span style="font-weight:700">山东港通物流 · 售后热线</span>
+          <span class="wave" id="wave"></span>
+          <span id="dur" style="margin-left:auto;font-variant-numeric:tabular-nums;color:#667085">00:00</span>
+          <button class="btn" id="play">开始接听</button>
+          <button class="btn lite" id="skip">跳过</button>
+          <button class="btn lite" id="voice">语音关</button>
+        </div>
+        <div class="subs" id="subs"></div>
+      </div>
+      <div class="panel">
+        <h3>报修单 <span class="cnt" id="cnt">已识别 0 / 8</span></h3>
+        <div class="ask" id="ask"><b>AI 建议追问</b>现场联系电话尚未提供，建议在挂机前确认。</div>
+        <div class="fields" id="fields"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="view" id="v2">
+    <div class="tk">
+      <div class="doc" id="doc"></div>
+      <div class="cmp2">
+        <div class="bar">
+          <div class="lb"><span>人工接听并录入</span><b>8 分 12 秒</b></div>
+          <div class="track"><div class="fill human" id="barHuman"></div></div>
+        </div>
+        <div class="bar">
+          <div class="lb"><span>AI 边听边填</span><b>1 分 14 秒</b></div>
+          <div class="track"><div class="fill ai" id="barAI"></div></div>
+        </div>
+        <div class="note">按每天 40 通报修电话估算，一个班次可省出约 4.6 小时的录入时间；<br>更关键的是，字段由系统抽取，不再依赖接听人当时记了多少。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="view" id="v3">
+    <div class="kbwrap">
+      <div class="kbcard">
+        <div class="kbt">故障知识条目 <span class="chip">自动生成 · 待组长确认</span></div>
+        <div class="row2" id="kws"></div>
+        <div class="para" id="kbtxt"></div>
+      </div>
+      <div class="panel">
+        <h3>沉淀了什么</h3>
+        <div class="small">
+          这通电话的内容被切成五个可用字段：<b>设备、部位、现象、原因、处置</b>。<br><br>
+          下次有人报同样的问题，不用再翻聊天记录，也不用等老师傅回忆——系统直接把这一条推到面前。<br><br>
+          录单只是第一步，<b>把每一次维修变成下一次的依据</b>，才是这件事的价值。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="view" id="v4">
+    <div class="sim">
+      <div class="panel">
+        <h3>第二通电话 · 18 秒</h3>
+        <div class="subs" id="subs2"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;min-height:0">
+        <div style="overflow:auto" id="hits"></div>
+        <div class="dsp" id="dsp"></div>
+        <div class="rec" id="rec"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================= 数据 ================= */
+const CONTRACTS = {
+  "HT2024-0837": {
+    cust: "山东港通物流有限公司", site: "日照港区 2 号库",
+    model: "QD20/5t 双梁桥式起重机", year: "2024 年交付",
+    asset: "QD20-2024-0837-01", sla: 4
+  }
+};
+
+const PART_KW = ["制动器", "减速机", "电机", "钢丝绳", "吊钩", "车轮", "变频器", "限位器", "联轴器", "接触器"];
+const SYM_KW = ["打滑", "溜钩", "异响", "发热", "抖动", "冒烟", "卡死", "不动作", "跳闸", "漏油", "松脱"];
+const URG_KW = ["停产", "影响生产", "急", "尽快", "马上", "停线", "停机", "停了"];
+
+const FIELDS = [
+  ["no", "工单号"], ["cust", "客户"], ["site", "安装地点"], ["contract", "合同号"],
+  ["model", "设备型号"], ["asset", "资产编号"], ["part", "故障部件"], ["sym", "故障现象"],
+  ["urg", "紧急程度"], ["phone", "联系电话"]
+];
+
+const SCRIPT = [
+  { who: "s", t: "您好，卫华售后，请问有什么可以帮您？", d: 2400 },
+  { who: "c", t: "我们这儿一台行车，起升的时候刹车不管用，有点溜钩。", d: 3400 },
+  { who: "s", t: "好的，请问是哪台设备？合同号还记得吗？", d: 2600 },
+  { who: "c", t: "合同号是 HT2024-0837，QD20/5t 的双梁桥式。", d: 3200 },
+  { who: "c", t: "就是起升机构，刹车一松就往下溜，还有异响。", d: 3000 },
+  { who: "s", t: "明白，是制动器打滑。现场影响生产吗？", d: 2600 },
+  { who: "c", t: "影响生产，二号线整个停了，麻烦尽快派人。", d: 2800 },
+  { who: "s", t: "好的，我这边先登记，稍后回您电话。", d: 2400 },
+  { who: "s", t: "不好意思，方便留一个现场联系电话吗？", d: 2400, ask: true },
+  { who: "c", t: "138 0013 8000，随时能打通。", d: 2400 }
+];
+
+const HISTORY = [
+  { d: "2024-11-06", cust: "山东港通物流", dev: "QD20/5t 双梁", sym: "起升制动器打滑、溜钩", cause: "液压推动器缺油，推力不足", fix: "补 10# 液压油至标线，试车正常", h: "2.0 h", sc: 96 },
+  { d: "2025-03-12", cust: "临沂中联物流", dev: "LD10t 单梁", sym: "制动器打滑、松闸慢", cause: "推动器密封老化渗油", fix: "更换密封圈并补油", h: "2.5 h", sc: 91 },
+  { d: "2025-08-21", cust: "青岛前湾港", dev: "QD32/5t 双梁", sym: "制动器打滑，带载溜钩", cause: "推动器油位低于下限", fix: "补油并调制动弹簧", h: "1.5 h", sc: 88 },
+  { d: "2026-01-09", cust: "日照港三公司", dev: "MG16t 门机", sym: "起升异响、制动偏软", cause: "制动瓦磨损失圆", fix: "更换制动瓦并研磨", h: "3.0 h", sc: 74 }
+];
+
+/* ================= 抽取 ================= */
+function extract(text){
+  const f = {};
+  const c = text.match(/HT\s*\d{4}\s*-\s*\d{3,4}/i);
+  if (c) f.contract = c[0].replace(/\s/g, "").toUpperCase();
+  const p = text.match(/1\d{2}[\s-]*\d{4}[\s-]*\d{4}/);
+  if (p) f.phone = p[0].replace(/[\s-]/g, "").replace(/(\d{3})(\d{4})(\d{4})/, "$1 $2 $3");
+  const m = text.match(/\b(QD|LD|MG|YZ)\s*\d+(?:\s*\/\s*\d+)?\s*t?/i);
+  if (m) { const raw = m[0].replace(/\s/g, ""); f.model = raw.slice(0, 2).toUpperCase() + raw.slice(2); }
+  const part = PART_KW.filter(k => text.includes(k));
+  if (part.length) f.part = part.join("、");
+  const sym = SYM_KW.filter(k => text.includes(k));
+  if (sym.length) f.sym = sym.join("、");
+  const urg = URG_KW.filter(k => text.includes(k));
+  if (urg.length) {
+    if (urg.some(x => ["停产", "停线", "停机"].includes(x))) f.urg = "高 · 已停产";
+    else if (urg.some(x => ["影响生产", "停了"].includes(x))) f.urg = "高 · 影响生产";
+    else f.urg = "中";
+  }
+  return f;
+}
+
+/* ================= 状态 ================= */
+let fields = { no: "BX-20261110-0231" };
+let known = {};
+let playing = false, idx = 0, timer = null, speechOn = false;
+let transcript = "";
+
+/* ================= 渲染 ================= */
+function renderForm(flashKey){
+  const el = document.getElementById("fields");
+  el.innerHTML = FIELDS.map(([k, label]) => {
+    const v = fields[k];
+    const src = known[k] ? '<span class="src kb">合同带出</span>' : (v ? '<span class="src">AI 识别</span>' : "");
+    return '<div class="fld' + (v ? " have" : "") + (flashKey === k ? " flash" : "") + '">' +
+      '<div class="k">' + label + '</div>' +
+      '<div class="v">' + (v || "—") + '</div>' + src + '</div>';
+  }).join("");
+  const n = FIELDS.filter(([k]) => fields[k]).length;
+  document.getElementById("cnt").textContent = "已识别 " + n + " / " + FIELDS.length;
+}
+
+function addBub(container, who, txt){
+  const d = document.createElement("div");
+  d.className = "bub " + who;
+  d.innerHTML = '<div class="who">' + (who === "c" ? "客户" : "客服") + '</div>' + txt;
+  container.appendChild(d);
+  container.scrollTop = container.scrollHeight;
+}
+
+function speak(txt){
+  if (!speechOn || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = "zh-CN"; u.rate = 1.05;
+  const v = speechSynthesis.getVoices().find(x => /zh|Chinese/i.test(x.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+function step(){
+  if (idx >= SCRIPT.length){ finish(); return; }
+  const s = SCRIPT[idx];
+  addBub(document.getElementById("subs"), s.who, s.t);
+  transcript += s.t + "。";
+  speak(s.t);
+
+  const f = extract(transcript);
+  let flash = null;
+  Object.entries(f).forEach(([k, v]) => {
+    if (!fields[k]) { fields[k] = v; flash = k; }
+  });
+
+  // 合同号带出客户与设备
+  if (fields.contract && CONTRACTS[fields.contract]) {
+    const rec = CONTRACTS[fields.contract];
+    if (!fields.cust) { fields.cust = rec.cust; known.cust = 1; if (!flash) flash = "cust"; }
+    if (!fields.site) { fields.site = rec.site; known.site = 1; }
+    if (!fields.model) { fields.model = rec.model; known.model = 1; if (!flash) flash = "model"; }
+    if (!fields.asset) { fields.asset = rec.asset; known.asset = 1; }
+  }
+
+  if (s.ask) document.getElementById("ask").classList.add("on");
+  if (fields.phone) document.getElementById("ask").classList.remove("on");
+
+  renderForm(flash);
+  idx++;
+  timer = setTimeout(step, s.d);
+}
+
+function finish(){
+  playing = false;
+  const btn = document.getElementById("play");
+  btn.textContent = "已结束";
+  document.getElementById("wave").style.visibility = "hidden";
+  addBub(document.getElementById("subs"), "s", "已为您生成工单 BX-20261110-0231，预计 30 分钟内安排工程师。");
+  setTimeout(() => goStep(2), 900);
+}
+
+function startCall(){
+  if (playing) return;
+  playing = true;
+  document.getElementById("play").textContent = "通话中…";
+  document.getElementById("play").disabled = true;
+  step();
+}
+
+/* ================= 步骤切换 ================= */
+let stepNo = 1;
+function goStep(n){
+  stepNo = n;
+  document.querySelectorAll(".steps button").forEach(b => b.classList.toggle("on", +b.dataset.s === n));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v" + n));
+  if (n === 2) { renderDoc(); setTimeout(() => {
+    document.getElementById("barHuman").style.width = "100%";
+    document.getElementById("barAI").style.width = "15%";
+  }, 120); }
+  if (n === 3) renderKB();
+  if (n === 4) renderHits();
+}
+
+function renderDoc(){
+  const rows = [["ord", "工单号", fields.no], ["cust", "客户", fields.cust],
+    ["site", "安装地点", fields.site || CONTRACTS[fields.contract]?.site],
+    ["contract", "合同号", fields.contract], ["model", "设备型号", fields.model],
+    ["asset", "资产编号", fields.asset],
+    ["part", "故障部件", fields.part], ["sym", "故障现象", fields.sym],
+    ["urg", "紧急程度", fields.urg, fields.urg && fields.urg.startsWith("高")],
+    ["sla", "响应时限", "合同约定 4 小时 · 截止 13:14", true],
+    ["phone", "联系电话", fields.phone]];
+  document.getElementById("doc").innerHTML =
+    '<h2>售后报修工单</h2><div class="no">' + fields.no + '　·　受理时间 2026-11-10 09:14　·　受理人 待填写</div>' +
+    '<dl class="dl">' + rows.map(([k, l, v, hi]) =>
+      '<dt>' + l + '</dt><dd>' + (v || "—") + (hi ? '<span class="tag">优先派工</span>' : '') + '</dd>').join("") +
+    '</dl>';
+}
+
+function renderKB(){
+  const kws = [["起升", ""], ["制动器", "hi"], ["打滑", "hi"], ["溜钩", "hi"], ["异响", ""], ["液压推动器", ""], ["QD 双梁", ""]];
+  document.getElementById("kws").innerHTML = kws.map(([t, c]) => '<span class="kw ' + c + '">' + t + '</span>').join("");
+  document.getElementById("kbtxt").innerHTML =
+    '<b>设备：</b>' + (fields.model || "QD20/5t 双梁桥式起重机") + '（合同 ' + (fields.contract || "HT2024-0837") + '）<br>' +
+    '<b>部位：</b>起升机构 · ' + (fields.part || "制动器") + '<br>' +
+    '<b>现象：</b>' + (fields.sym || "打滑、溜钩、异响") + '；带载时松闸后下滑，影响连续作业<br>' +
+    '<b>原因：</b>液压推动器油位偏低或密封老化，推力不足，制动瓦未能完全张开<br>' +
+    '<b>处置：</b>检查推动器油位与密封，补 10# 液压油至标线，必要时更换密封圈，随后空载与带载试车';
+}
+
+function renderHits(){
+  addBub(document.getElementById("subs2"), "c", "还是那个毛病，一台单梁，起升刹车也往下溜。", "c");
+  document.getElementById("hits").innerHTML = HISTORY.map(h =>
+    '<div class="hit"><div class="hd">' + h.dev + '　<span style="font-weight:400;color:#98a2b3;font-size:12px">' + h.cust + '　' + h.d + '</span>' +
+    '<span class="sc">匹配 ' + h.sc + '%</span></div>' +
+    '<div class="bd"><b>现象</b>　' + h.sym + '<br><b>原因</b>　' + h.cause + '<br><b>处置</b>　' + h.fix +
+    '　<span style="color:#98a2b3">用时 ' + h.h + '</span></div></div>').join("");
+  const cands = [
+    { nm: "张工", m: "日照驻点 · 机电双证 · 当前 2 单 · 距现场 18 km", ok: "推荐", best: true },
+    { nm: "李工", m: "临沂 · 电气为主 · 当前 5 单 · 距现场 210 km", ok: "" },
+    { nm: "王工", m: "青岛 · 熟悉门机 · 当前 1 单 · 距现场 300 km", ok: "" }
+  ];
+  document.getElementById("dsp").innerHTML =
+    '<div class="h">派工建议<span class="c2">按技能匹配 → 属地 → 当前负荷</span></div>' +
+    cands.map(c => '<div class="c' + (c.best ? " best" : "") + '"><span class="nm">' + c.nm +
+      '</span><span class="m">' + c.m + '</span><span class="ok">' + c.ok + '</span></div>').join("");
+  document.getElementById("rec").innerHTML =
+    '<div class="t">推荐处置（基于 4 条同类历史）</div>' +
+    '<div class="m">先查液压推动器油位与密封——四条里三条是这个原因。<br>补油试车，平均 2 小时收工。</div>';
+}
+
+/* ================= 计时与事件 ================= */
+let left = 360;
+setInterval(() => {
+  left = Math.max(0, left - 1);
+  const el = document.getElementById("clock");
+  el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  el.classList.toggle("warn", left <= 60);
+}, 1000);
+
+setInterval(() => {
+  const d = document.getElementById("dur");
+  if (!d) return;
+  const sec = Math.floor((Date.now() - (window.__t0 || Date.now())) / 1000);
+  if (playing) d.textContent = String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+}, 500);
+
+document.getElementById("play").addEventListener("click", () => { window.__t0 = Date.now(); startCall(); });
+document.getElementById("skip").addEventListener("click", () => {
+  clearTimeout(timer);
+  while (idx < SCRIPT.length) {
+    const s = SCRIPT[idx];
+    addBub(document.getElementById("subs"), s.who, s.t);
+    transcript += s.t + "。";
+    Object.entries(extract(transcript)).forEach(([k, v]) => { if (!fields[k]) fields[k] = v; });
+    if (fields.contract && CONTRACTS[fields.contract]) {
+      const rec = CONTRACTS[fields.contract];
+      if (!fields.cust) { fields.cust = rec.cust; known.cust = 1; }
+      if (!fields.site) { fields.site = rec.site; known.site = 1; }
+      if (!fields.model) { fields.model = rec.model; known.model = 1; }
+      if (!fields.asset) { fields.asset = rec.asset; known.asset = 1; }
+    }
+    idx++;
+  }
+  fields.phone = fields.phone || "138 0013 8000";
+  if (fields.phone) document.getElementById("ask").classList.remove("on");
+  renderForm();
+  finish();
+});
+document.getElementById("voice").addEventListener("click", e => {
+  speechOn = !speechOn;
+  e.target.textContent = "语音" + (speechOn ? "开" : "关");
+  if (speechOn && window.speechSynthesis) speechSynthesis.getVoices();
+});
+document.getElementById("reset").addEventListener("click", () => location.reload());
+document.querySelectorAll(".steps button").forEach(b => b.addEventListener("click", () => goStep(+b.dataset.s)));
+document.addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") location.reload();
+  if (e.key >= "1" && e.key <= "4") goStep(+e.key);
+});
+
+/* 波形 */
+const wave = document.getElementById("wave");
+for (let i = 0; i < 14; i++) {
+  const b = document.createElement("b");
+  b.style.animationDelay = (i * 0.07) + "s";
+  wave.appendChild(b);
+}
+
+renderForm();
+</script>
+
+
+
+
+
+
+
+
+<script id="io-spec">
+window.__IO_SPEC = {
+  mode: 'text',
+  pasteHint: '把客服通话的转写文字粘进来，例如：\n客户：起升的时候刹车不管用，有点溜钩。\n客服：请问合同号是多少？\n客户：HT2024-0837，QD20/5t 的双梁桥式。',
+  applyText: function(text){
+    if(!text.trim()) throw new Error('内容为空');
+    transcript = text;
+    var f = extract(text), n = 0;
+    Object.keys(f).forEach(function(k){ if(!fields[k]){ fields[k]=f[k]; n++; } });
+    if(fields.contract && CONTRACTS[fields.contract]){
+      var r = CONTRACTS[fields.contract];
+      fields.cust = fields.cust || r.cust; fields.site = fields.site || r.site;
+      fields.model = fields.model || r.model; fields.asset = fields.asset || r.asset;
+      known.cust = 1; known.site = 1; known.model = 1; known.asset = 1;
+    }
+    renderForm();
+    goStep(1);
+    var total = Object.keys(fields).filter(function(k){ return fields[k]; }).length;
+    return '已从文本中识别 ' + n + ' 个字段，报修单共 ' + total + ' 项已填';
+  }
+};
+</script>
+
+<script id="io-script">
+(function(){
+  var SPEC = window.__IO_SPEC || null;
+  var SVC = 'http://127.0.0.1:8765';
+  var alive = null, lastSrc = { name: '', kind: '' };
+
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+
+  function mount(){
+    var top=document.querySelector('.top'); if(!top||document.getElementById('io-btn')) return;
+    var b=el('button','io-btn off','<span class="dot2"></span>导入数据');
+    b.id='io-btn'; b.title='载入你自己的文件，全部在本机处理';
+    var anchor=document.getElementById('reset');
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(b,anchor);
+    else top.appendChild(b);
+    b.addEventListener('click',open);
+    ping(function(ok){
+      b.classList.toggle('off', !ok);
+      b.title = ok ? '本机转换服务已连接：支持 PDF / 图片 / Word / Excel / 录音'
+                   : '仅支持 CSV/TXT；要转换 PDF、图片、语音，请先运行 启动.bat';
+    });
+  }
+
+  function ping(cb){
+    if(alive !== null){ if(cb) cb(alive); return alive; }
+    fetch(SVC + '/api/ping').then(function(r){return r.json();})
+      .then(function(j){ alive = !!(j && j.ok); if(cb) cb(alive); })
+      .catch(function(){ alive = false; if(cb) cb(false); });
+    return null;
+  }
+
+  var mask;
+  function open(){
+    if(!SPEC){alert('本页未配置数据接口');return;}
+    if(mask){mask.classList.add('on'); refreshSvc(); return;}
+    mask=el('div','io-mask');
+    mask.innerHTML=
+      '<div class="io-box">'+
+      '<div class="io-h"><span class="t">导入你的数据</span>'+
+      '<span class="io-tagline">本地处理 · 不上传 · 不联网</span>'+
+      '<span class="x" id="io-x">×</span></div>'+
+      '<div class="io-pv">文件只在你本机浏览器与本机服务之间流转，不经过任何外部服务器；分析结果自动写入本地「留档」文件夹。</div>'+
+      '<div class="io-svc" id="io-svc">正在检测本机转换服务…</div>'+
+      '<div class="io-body">'+
+      '<div class="io-tabs"><button data-p="file" class="on">上传文件</button>'+
+      '<button data-p="paste">粘贴内容</button></div>'+
+      '<div class="io-pane on" id="io-p-file">'+
+      '<div class="io-drop" id="io-drop"><b>点击选择文件，或把文件拖进来</b>'+
+      'CSV / TSV / TXT　·　PDF　·　Word　·　Excel　·　PPT　·　图片　·　录音'+
+      '<div class="sub">也可直接从 Excel 复制表格粘贴</div></div>'+
+      '<input type="file" id="io-input" style="display:none" multiple>'+
+      '</div>'+
+      '<div class="io-pane" id="io-p-paste">'+
+      '<textarea class="io-ta" id="io-text" placeholder="'+(SPEC.pasteHint||'把内容粘贴到这里')+'"></textarea>'+
+      '<div class="io-tip">从 Excel 选中区域直接 Ctrl+V 也可以，制表符会自动识别。</div>'+
+      '</div>'+
+      '<div id="io-cols"></div>'+
+      '<div class="io-foot">'+
+      '<button class="io-go" id="io-run" disabled>开始分析</button>'+
+      '<button class="io-tpl" id="io-tpl">下载模板</button>'+
+      '<span class="io-msg" id="io-msg"></span>'+
+      '</div>'+
+      '<div class="io-arc" id="io-arc"></div>'+
+      '</div></div>';
+    document.body.appendChild(mask);
+    document.getElementById('io-x').onclick=close;
+    mask.addEventListener('click',function(e){if(e.target===mask)close();});
+    mask.querySelectorAll('.io-tabs button').forEach(function(b){
+      b.onclick=function(){
+        mask.querySelectorAll('.io-tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+        document.getElementById('io-p-file').classList.toggle('on',b.dataset.p==='file');
+        document.getElementById('io-p-paste').classList.toggle('on',b.dataset.p==='paste');
+      };
+    });
+    var drop=document.getElementById('io-drop'), inp=document.getElementById('io-input');
+    drop.onclick=function(){inp.click();};
+    drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=function(){drop.classList.remove('over');};
+    drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');readFiles(e.dataTransfer.files);};
+    inp.onchange=function(){readFiles(inp.files);};
+    document.getElementById('io-text').oninput=function(){
+      var t=this.value.trim();
+      if(t){ ingestText(t); lastSrc={name:'粘贴内容',kind:'paste'}; }
+      else { parsed=null; document.getElementById('io-run').disabled=true; }
+    };
+    document.getElementById('io-run').onclick=run;
+    document.getElementById('io-tpl').onclick=downloadTpl;
+    mask.classList.add('on');
+    refreshSvc();
+  }
+  function refreshSvc(){
+    var b=document.getElementById('io-svc'); if(!b) return;
+    ping(function(ok){
+      if(ok){ b.className='io-svc on'; b.innerHTML='本机转换服务已连接：PDF、图片、Word、Excel、PPT、录音都能直接读。'; }
+      else { b.className='io-svc off'; b.innerHTML='未检测到本机转换服务。CSV / TXT 仍可直接读；'+
+        '要转换 PDF、图片、语音，请先双击运行同目录下的「启动.bat」。'; }
+    });
+  }
+  function close(){ if(mask) mask.classList.remove('on'); }
+
+  var NATIVE = {csv:1,tsv:1,txt:1,md:1,json:1,log:1};
+  function readFiles(files){
+    if(!files||!files.length) return;
+    var arr=[].slice.call(files);
+    var allNative = arr.every(function(f){ var e=(f.name.split('.').pop()||'').toLowerCase(); return NATIVE[e]; });
+    if(allNative){ readNative(arr); } else { readViaService(arr); }
+  }
+  function readNative(arr){
+    var out=[], left=arr.length;
+    arr.forEach(function(f,i){
+      var r=new FileReader();
+      r.onload=function(){
+        out[i]=r.result;
+        if(--left===0){ ingestText(arr.length===1?out[0]:out.join('\n\n'));
+          lastSrc={name:arr.map(function(x){return x.name;}).join('、'),kind:'file'}; }
+      };
+      r.onerror=function(){ if(--left===0) ingestText(out.join('\n\n')); };
+      r.readAsText(f,'UTF-8');
+    });
+  }
+  function readViaService(arr){
+    renderMsg('正在本机转换 ' + arr.length + ' 个文件…','run');
+    var texts=[], tables=[], done=0, fail=[];
+    arr.forEach(function(f){
+      fetch(SVC+'/api/convert',{
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(f.name)},
+        body:f
+      }).then(function(r){return r.json();}).then(function(j){
+        if(j && j.ok){ if(j.kind==='table') tables.push(j); else texts.push(j.text||''); }
+        else { fail.push(f.name+'：'+((j&&j.error)||'转换失败')); }
+      }).catch(function(){ fail.push(f.name+'：本机服务未响应'); })
+        .finally(function(){
+          if(++done < arr.length) return;
+          if(tables.length && SPEC.mode!=='text'){
+            var t=tables[0];
+            parsed={type:'table',headers:t.headers,rows:t.rows};
+            headers=t.headers; rows=t.rows; mapping={};
+            document.getElementById('io-run').disabled=false; buildMap();
+            renderMsg('已转换「'+t.name+'」，共 '+t.rows.length+' 行','ok');
+            lastSrc={name:t.name,kind:'file'};
+          } else if(texts.length){
+            ingestText(texts.join('\n\n'));
+            renderMsg('已转换 '+texts.length+' 个文件，共 '+texts.join('').length+' 字','ok');
+            lastSrc={name:arr[0].name,kind:'file'};
+          } else {
+            renderMsg(fail.length?fail[0]:'没有可用的内容','err');
+          }
+        });
+    });
+  }
+
+  function stripBom(t){ return (t||'').replace(/^﻿/, '').replace(/﻿/g, ''); }
+  function splitRows(text){
+    var lines=text.replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim()!=='';});
+    if(!lines.length) return null;
+    var sep = (lines[0].indexOf('\t')>=0) ? '\t' : (lines[0].indexOf(',')>=0 ? ',' : null);
+    if(!sep) return null;
+    return lines.map(function(l){ return sep==='\t' ? l.split('\t') : parseCsvLine(l); });
+  }
+  function parseCsvLine(line){
+    var out=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){
+      var ch=line[i];
+      if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else { if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; }
+    }
+    out.push(cur); return out;
+  }
+
+  var parsed=null, headers=null, rows=null, mapping={};
+  function ingestText(text){
+    text = stripBom(text || '');
+    parsed=null; headers=null; rows=null;
+    if(SPEC.mode==='text'){ parsed={type:'text',text:text}; renderMsg('已读取 '+text.length+' 字','ok'); }
+    else {
+      var r=splitRows(text);
+      if(!r||r.length<2){
+        if(text.length>40){ parsed={type:'text',text:text}; renderMsg('未识别为表格，按纯文本处理（'+text.length+' 字）','ok'); }
+        else { parsed=null; renderMsg('没识别到表格结构，请确认是 CSV 或从 Excel 复制的表格','err'); }
+      } else {
+        headers=r[0].map(function(h){return stripBom(h||'').trim();});
+        rows=r.slice(1);
+        parsed={type:'table',headers:headers,rows:rows};
+        renderMsg('识别到 '+rows.length+' 行、'+headers.length+' 列','ok');
+      }
+    }
+    document.getElementById('io-run').disabled=!parsed;
+    buildMap();
+  }
+  function renderMsg(t,cls){ var m=document.getElementById('io-msg'); if(m){m.textContent=t;m.className='io-msg '+cls;} }
+
+  function buildMap(){
+    var box=document.getElementById('io-cols');
+    if(!box) return;
+    if(!parsed||parsed.type!=='table'||!SPEC.cols||!SPEC.cols.length){ box.innerHTML=''; return; }
+    mapping={};
+    var html='<div class="io-cols"><div class="hd">把表格的列对应到系统需要的字段（已自动匹配，可手动修改）</div><table>';
+    SPEC.cols.forEach(function(c){
+      var hit=headers.findIndex(function(h){ return h.indexOf(c)>=0||c.indexOf(h)>=0; });
+      mapping[c]=hit;
+      html+='<tr><td style="width:180px">'+c+(SPEC.optional&&SPEC.optional.indexOf(c)>=0?'（可选）':'')+'</td><td>'+
+        '<select data-c="'+c+'"><option value="-1">— 未对应 —</option>'+
+        headers.map(function(h,i){return '<option value="'+i+'"'+(i===hit?' selected':'')+'>'+h+'</option>';}).join('')+
+        '</select></td><td><span class="st'+(hit>=0?'':' no')+'" id="st-'+c+'">'+(hit>=0?'已匹配':'未匹配')+'</span></td></tr>';
+    });
+    html+='</table></div>';
+    box.innerHTML=html;
+    box.querySelectorAll('select').forEach(function(s){
+      s.onchange=function(){
+        mapping[s.dataset.c]=parseInt(s.value,10);
+        var st=document.getElementById('st-'+s.dataset.c);
+        st.className='st'+(s.value!=='-1'?'':' no');
+        st.textContent=s.value!=='-1'?'已匹配':'未匹配';
+      };
+    });
+  }
+
+  function run(){
+    try{
+      var msg, payload=null, count=0;
+      if(parsed.type==='text'){
+        msg=SPEC.applyText(parsed.text);
+        payload=parsed.text.slice(0,200000); count=parsed.text.length;
+      } else {
+        var objs=rows.map(function(r){
+          var o={}; headers.forEach(function(h,i){ o[h]=(r[i]||'').trim(); }); return o;
+        });
+        msg=SPEC.apply(mapping, headers, objs);
+        payload=objs.slice(0,2000); count=objs.length;
+      }
+      renderMsg(msg||'完成','ok');
+      archive(msg, payload, count);
+      setTimeout(close,900);
+    }catch(e){ renderMsg('出错：'+e.message,'err'); }
+  }
+
+  function archive(summary, payload, count){
+    var page = (document.title || '未命名').replace(/\s+/g,'');
+    fetch(SVC+'/api/save',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ page: page, filename: lastSrc.name || '粘贴内容', kind: lastSrc.kind,
+                             summary: String(summary||''), count: count, payload: payload })
+    }).then(function(r){return r.json();}).then(function(j){
+      var a=document.getElementById('io-arc');
+      if(j&&j.ok&&a) a.innerHTML='已留档：'+j.path;
+    }).catch(function(){
+      var a=document.getElementById('io-arc');
+      if(a) a.textContent='未连接本机服务，本次结果未留档（运行 启动.bat 后自动留档）';
+    });
+  }
+
+  function downloadTpl(){
+    var cols=(SPEC.mode==='text')?['文本内容']:(SPEC.cols||[]);
+    var csv='﻿'+cols.join(',')+'\r\n'+cols.map(function(){return '';}).join(',');
+    var b=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(b);
+    a.download='导入模板_'+cols.length+'列.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount);
+  else mount();
+})();
+</script>
+
+</body>
+</html>
