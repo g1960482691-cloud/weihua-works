@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>历史报价台账检索</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","PingFang SC","Source Han Sans SC",sans-serif;background:#eef1f5;color:#111418;
+     -webkit-font-smoothing:antialiased;overflow:hidden}
+:root{--ink:#111418;--sub:#5b6472;--line:#e3e6ea;--card:#fff;--bg:#eef1f5;
+      --blue:#165DFF;--red:#D92D20;--amber:#F79009;--green:#12B76A;--violet:#7A5AF8}
+.top{height:60px;background:#0d1117;color:#fff;display:flex;align-items:center;gap:22px;padding:0 22px;position:relative;z-index:10}
+.brand{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+.steps{display:flex;gap:6px;margin-left:8px}
+.steps button{background:rgba(255,255,255,.07);color:#9aa4b2;border:0;padding:7px 14px;border-radius:7px;
+  font-size:13px;cursor:pointer;font-family:inherit;transition:.18s}
+.steps button:hover{background:rgba(255,255,255,.13);color:#fff}
+.steps button.on{background:#fff;color:#0d1117;font-weight:700}
+.sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:#8b95a3;letter-spacing:1px}
+.clock.warn{color:#F79009}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:#c3cad4;padding:6px 12px;
+  border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit}
+.ghost:hover{border-color:rgba(255,255,255,.45);color:#fff}
+main{height:calc(100vh - 60px);position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;padding:16px 22px;overflow:hidden}
+.view.on{display:flex}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;
+       overflow:hidden;min-height:0}
+.panel h3{font-size:13px;font-weight:700;padding:11px 14px;border-bottom:1px solid var(--line);color:#344054;
+          display:flex;align-items:center;gap:8px;flex:none}
+.panel h3 .cnt{margin-left:auto;font-weight:400;font-size:11.5px;color:#98a2b3}
+.hd h1{font-size:22px}
+.hd h1 em{font-style:normal;color:var(--red)}
+.hd p{color:var(--sub);font-size:13.5px;margin-top:6px}
+.go{padding:10px 20px;border-radius:8px;border:0;background:var(--blue);color:#fff;font-size:14px;
+    font-weight:700;cursor:pointer;font-family:inherit}
+.go:hover{background:#0f4fe0}
+.go:disabled{background:#c7d2fe;cursor:default}
+.bar{display:flex;align-items:center;gap:14px;flex:none;margin:12px 0 10px}
+.stat{display:flex;gap:22px;margin-left:auto;font-size:12.5px;color:#667085}
+.stat b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:5px}
+
+/* 询价单 */
+.rfq{display:grid;grid-template-columns:1fr 420px;gap:16px;flex:1;min-height:0}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 24px;overflow:auto}
+.sheet h2{font-size:17px;margin-bottom:3px}
+.sheet .no{font-size:12px;color:#98a2b3;font-family:Consolas,monospace;margin-bottom:14px}
+.dl{display:grid;grid-template-columns:110px 1fr;gap:0}
+.dl dt{padding:8px 0;font-size:12.5px;color:#667085;border-bottom:1px dashed #eef0f3}
+.dl dd{padding:8px 0;font-size:13.5px;border-bottom:1px dashed #eef0f3;font-weight:600}
+.pain{padding:16px;font-size:13px;line-height:2;color:#475467}
+.pain b{color:#B42318}
+
+/* 检索 */
+.qbox{background:#0d1117;color:#fff;border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px;
+      flex:none;margin:12px 0}
+.qbox .l{font-size:11.5px;color:#8b95a3;letter-spacing:.5px;flex:none}
+.qbox .q{font-size:14.5px;font-weight:600}
+.hits{flex:1;overflow:auto}
+.hit{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin-bottom:10px;
+     opacity:.28;transition:.3s}
+.hit.on{opacity:1}
+.hit.best{border-color:#b2ddff;background:#F8FBFF}
+.hh{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.hh .no{font-family:Consolas,monospace;font-size:11.5px;color:#98a2b3}
+.hh .t{font-size:13.5px;font-weight:700;flex:1}
+.hh .sc{font-size:11.5px;font-weight:700;color:#175CD3;background:#EFF8FF;padding:2px 8px;border-radius:5px}
+.hb{font-size:12.5px;color:#475467;line-height:1.75}
+.diff{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+.diff span{font-size:11px;padding:2px 8px;border-radius:5px;background:#FEF3F2;color:#B42318;font-weight:700}
+.diff span.same{background:#ECFDF3;color:#067647}
+
+/* 结构 */
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;flex:1;min-height:0}
+.bom{width:100%;border-collapse:collapse;font-size:12.5px}
+.bom th{background:#f9fafb;text-align:left;padding:9px 12px;font-size:11.5px;color:#667085;
+        border-bottom:1px solid var(--line);position:sticky;top:0;white-space:nowrap}
+.bom td{padding:8px 12px;border-bottom:1px solid #f2f4f7}
+.bom td.num{text-align:right;font-variant-numeric:tabular-nums}
+.bom tr.sub td{background:#fbfcfd;font-weight:700}
+.pbar{height:7px;background:#f2f4f7;border-radius:4px;overflow:hidden;width:90px;display:inline-block;vertical-align:middle}
+.pbar i{display:block;height:100%;background:#165DFF;border-radius:4px}
+.adj{padding:14px 16px;overflow:auto}
+.adj .a{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px dashed #f2f4f7;font-size:12.5px}
+.adj .a .n{flex:1}
+.adj .a .v{font-variant-numeric:tabular-nums;font-weight:700}
+.adj .a .v.up{color:#B42318}
+.adj .a .v.dn{color:#067647}
+.adj .base{font-size:12px;color:#667085;margin-bottom:6px}
+
+/* 区间 */
+.band{background:#fff;border:1px solid var(--line);border-radius:10px;padding:26px 30px;margin-top:14px;flex:none}
+.band .axis{position:relative;height:76px;margin-top:26px}
+.band .ln{position:absolute;left:0;right:0;top:38px;height:2px;background:#e4e7ec}
+.band .seg{position:absolute;top:26px;height:26px;border-radius:13px;background:#DBEAFE;border:2px solid #165DFF}
+.band .mk{position:absolute;top:0;width:2px;height:76px;background:#D92D20}
+.band .mk span{position:absolute;top:-20px;left:50%;transform:translateX(-50%);white-space:nowrap;
+  font-size:11.5px;font-weight:700;color:#B42318}
+.band .lab{position:absolute;bottom:0;transform:translateX(-50%);font-size:11px;color:#667085;white-space:nowrap}
+.kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.k3{border:1px solid var(--line);border-radius:9px;padding:12px 14px}
+.k3 .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.k3 .t{font-size:11.5px;color:#667085;margin-top:3px}
+.foot{display:flex;gap:10px;margin-top:14px;align-items:center}
+.foot button{background:#0d1117;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:13px;
+  cursor:pointer;font-family:inherit;font-weight:600}
+.foot span{color:var(--sub);font-size:12.5px}
+
+/* ===== 可读性校准 v2（2026-11-10） ===== */
+body{font-size:15px !important}
+td,th,li,dd,dt,p{font-size:14px !important}
+th{font-size:12.5px !important}
+.num{font-size:14px !important}
+.mono,code{font-size:12.5px !important}
+.meta,.cnt,.sub,.s,.d,.d2,.c,.m,.why,.sug,.quote,.rb,.bd,.diag,.n2,.g2,.rp,.ph,
+.tag,.badge,.lvl,.lv,.pill,.src,.src6,.extm,.f,.u,.lab,.k2,.w,.g,.h2,.c2,.ttl,
+.cnt2,.lbl,.val2,.note2,.desc,.tip,.sub2{font-size:13px !important}
+.txt,.cb,.rb,.why,.bd,.pain,.rules,.qa,.align,.b,.g2,.note,.quote,.bd2,.body2{line-height:1.8 !important}
+.quote,.why,.sug,.rb,.bd,.pain,.rules,.qa,.align{max-width:1180px}
+
+/* ===== 可读性校准 v2b ===== */
+.txt,.diag,.bd,.rb,.why,.sug,.quote,.it,.li,.dr,.ev,.cb,.q,.dd2,.g2,.body,.note,.ad,.st,.w{font-size:14px !important}
+.doc p,.doc li,.q,.it,.li,.txt,.bd,.rb,.why,.quote,.sug,.pain,.rules,.qa,.align,.cb,.g2,.body,.note,.ins .bd,.st .w{max-width:1180px}
+.line,.ln2,.li .t2,.dr .n2,.mb .it,.mb .it b{font-size:14px !important}
+
+/* ===== 行级元素恢复满宽 ===== */
+.dr,.ev,.li,.it,.row,.rec,.cmpr,.band,.fld,.tr,.td2,.dr2,.qtr{max-width:none !important}
+
+/* ===== 微标签下限 12.5px ===== */
+.b-st,.b-st.dup,.b-no,.c1,.c3,.c2,.k2,.v2,.fld .v,.fld .k,.tag,.badge,.lvl,.lv,
+.r3 .t,.op .t,.mb .it .u,.chip,.extm,.ph,.src,.src6{font-size:12.5px !important}
+
+/* ===== 微标签回正 13px ===== */
+.tag,.badge,.lvl,.lv,.src,.src6,.extm,.ph,.pill{font-size:13px !important}
+</style>
+
+
+
+
+
+<style id="io-style">
+.io-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;padding:6px 13px;
+  border-radius:7px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap}
+.io-btn:hover{background:rgba(255,255,255,.22)}
+.io-btn .dot2{display:inline-block;width:6px;height:6px;border-radius:50%;background:#12B76A;margin-right:6px;
+  vertical-align:1px}
+.io-btn.off .dot2{background:#98A2B3}
+.io-mask{position:fixed;inset:0;background:rgba(13,17,23,.55);display:none;align-items:center;
+  justify-content:center;z-index:999}
+.io-mask.on{display:flex}
+.io-box{width:800px;max-height:86vh;background:#fff;border-radius:12px;display:flex;flex-direction:column;
+  overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.io-h{padding:15px 20px;border-bottom:1px solid #e3e6ea;display:flex;align-items:center;gap:10px}
+.io-h .t{font-size:15px;font-weight:700}
+.io-h .x{margin-left:auto;cursor:pointer;color:#98a2b3;font-size:19px;line-height:1}
+.io-h .x:hover{color:#111418}
+.io-pv{margin:12px 20px 0;background:#F0FDF4;border:1px solid #bbf7d0;color:#14532D;
+  border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.7}
+.io-svc{margin:8px 20px 0;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 12px;
+  background:#f2f4f7;color:#667085}
+.io-svc.on{background:#EFF8FF;color:#175CD3}
+.io-svc.off{background:#FFFAEB;color:#B54708}
+.io-body{padding:14px 20px 20px;overflow:auto}
+.io-tabs{display:flex;gap:6px;background:#f2f4f7;border-radius:8px;padding:3px;margin-bottom:14px}
+.io-tabs button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;font-size:13px;
+  cursor:pointer;font-family:inherit;color:#667085}
+.io-tabs button.on{background:#fff;color:#111418;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.io-pane{display:none}
+.io-pane.on{display:block}
+.io-drop{border:2px dashed #d0d5dd;border-radius:10px;padding:24px;text-align:center;color:#667085;
+  font-size:13px;cursor:pointer;transition:.2s;background:#fbfcfd}
+.io-drop:hover,.io-drop.over{border-color:#165DFF;background:#F5F9FF;color:#175CD3}
+.io-drop b{display:block;font-size:14px;color:#111418;margin-bottom:5px}
+.io-drop .sub{font-size:11.5px;margin-top:6px;color:#98a2b3}
+.io-ta{width:100%;height:170px;border:1px solid #e3e6ea;border-radius:9px;padding:11px 13px;font-size:12.5px;
+  font-family:Consolas,monospace;line-height:1.7;resize:vertical;outline:none}
+.io-ta:focus{border-color:#165DFF}
+.io-tip{font-size:11.5px;color:#98a2b3;margin-top:7px;line-height:1.7}
+.io-cols{margin-top:14px;border:1px solid #e3e6ea;border-radius:9px;overflow:hidden}
+.io-cols .hd{background:#f9fafb;padding:8px 12px;font-size:11.5px;color:#667085;border-bottom:1px solid #e3e6ea}
+.io-cols table{width:100%;border-collapse:collapse;font-size:12px}
+.io-cols td{padding:7px 12px;border-bottom:1px solid #f2f4f7}
+.io-cols select{border:1px solid #d0d5dd;border-radius:6px;padding:4px 8px;font-size:12px;font-family:inherit;
+  min-width:160px;background:#fff}
+.io-cols .st{font-size:11px;color:#067647;font-weight:700}
+.io-cols .st.no{color:#B42318}
+.io-foot{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f2f4f7}
+.io-go{background:#165DFF;color:#fff;border:0;padding:11px 22px;border-radius:8px;font-size:13.5px;
+  font-weight:700;cursor:pointer;font-family:inherit}
+.io-go:hover{background:#0f4fe0}
+.io-go:disabled{background:#c7d2fe;cursor:default}
+.io-tpl{background:#fff;border:1px solid #e3e6ea;color:#344054;padding:9px 16px;border-radius:8px;
+  font-size:12.5px;cursor:pointer;font-family:inherit}
+.io-msg{margin-left:auto;font-size:12.5px}
+.io-msg.ok{color:#067647}.io-msg.err{color:#B42318}
+.io-msg.run{color:#175CD3}
+.io-tagline{font-size:11px;color:#98a2b3;margin-left:auto}
+.io-arc{font-size:11.5px;color:#067647;margin-top:8px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>历史报价台账检索</div>
+  <nav class="steps">
+    <button data-s="1" class="on">1 新询价</button>
+    <button data-s="2">2 检索台账</button>
+    <button data-s="3">3 拆结构与调整</button>
+    <button data-s="4">4 参考价</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="clock" id="clock">06:00</div>
+  <button class="ghost" id="reset">重置</button>
+</header>
+
+<main>
+  <section class="view on" id="v1">
+    <div class="hd">
+      <h1>又来一个非标询价，<em>从零开始报</em></h1>
+      <p>带双制动器的 H 系列减速机，3 台。这东西以前肯定报过，但报价员不知道在哪个文件夹里。</p>
+    </div>
+    <div class="rfq">
+      <div class="sheet">
+        <h2>询价单</h2>
+        <div class="no">RFQ-2026-0417　·　2026-11-10 收到</div>
+        <dl class="dl">
+          <dt>客户</dt><dd>山东日照某港口</dd>
+          <dt>产品</dt><dd>H3SH-12 齿轮减速机</dd>
+          <dt>特殊要求</dt><dd>配双制动器</dd>
+          <dt>数量</dt><dd>3 台</dd>
+          <dt>交货期</dt><dd>4 个月</dd>
+          <dt>报价截止</dt><dd>2026-11-14</dd>
+        </dl>
+      </div>
+      <aside class="panel">
+        <h3>现在怎么做</h3>
+        <div class="pain">
+          报价员翻三年前的 SAP 台账，或者在自己的文件夹里按客户名一个个找。<br><br>
+          找到了也要看一眼：<b>当时是几台？带不带制动器？钢材什么价？</b><br><br>
+          翻半小时找到一个类似的，还得凭经验在脑子里调价——<b>调多少，没人记得住依据</b>。
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="v2">
+    <div class="hd">
+      <h1>用一句话问，<em>把三年台账翻一遍</em></h1>
+      <p>不用记客户名，不用记图号。按产品特征描述就能找到。</p>
+    </div>
+    <div class="qbox">
+      <span class="l">检索</span>
+      <span class="q">找一下以前报过的 H 系列减速机，带双制动器的</span>
+      <button class="go" id="go" style="margin-left:auto">检索台账</button>
+    </div>
+    <div class="hits" id="hits"></div>
+  </section>
+
+  <section class="view" id="v3">
+    <div class="hd">
+      <h1>不是照抄单价，<em>是把它拆开再装上</em></h1>
+      <p>历史报价的零件结构和成本占比，才是能复用的东西。单价只是一个结果。</p>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <div class="panel">
+        <h3>PR-2024-1108 的装配结构<span class="cnt">成交价 ¥58,500</span></h3>
+        <div style="overflow:auto;flex:1"><table class="bom" id="bom"></table></div>
+      </div>
+      <div class="panel">
+        <h3>调到新单<span class="cnt">三项调整</span></h3>
+        <div class="adj" id="adj"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v4">
+    <div class="hd">
+      <h1>给的是区间，<em>不是一句"就报多少"</em></h1>
+      <p>成本是底线，历史成交是参照，客户感知价值是上限。三者之间的位置，才叫报价。</p>
+    </div>
+    <div class="band">
+      <div style="font-size:13px;color:#667085">H3SH-12 双制动 · 3 台 · 4 个月交货</div>
+      <div class="axis" id="axis"></div>
+    </div>
+    <div class="kpi3" id="kpi"></div>
+    <div class="foot">
+      <button id="csv">导出测算依据（CSV）</button>
+      <span>报价单后面附这一页，客户问"为什么比别人贵"就有话讲。</span>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================= 数据 ================= */
+const Q = "找一下以前报过的 H 系列减速机，带双制动器的";
+
+const LEDGER = [
+  { no: "PR-2024-1108", cust: "山东某港口", date: "2024-11", model: "H3SH-12", qty: 1,
+    cfg: "双制动器", price: 58500, sim: 0.94, best: true,
+    diff: [["同型号", true], ["同配置", true], ["数量 1 台", false]] },
+  { no: "PR-2025-0312", cust: "河北某钢铁", date: "2025-03", model: "H3SH-12", qty: 2,
+    cfg: "单制动器", price: 46800, sim: 0.86,
+    diff: [["同型号", true], ["少一个制动器", false], ["数量 2 台", false]] },
+  { no: "PR-2024-0627", cust: "河南某重工", date: "2024-06", model: "H3SH-11", qty: 4,
+    cfg: "双制动器", price: 52300, sim: 0.78,
+    diff: [["小一档", false], ["同配置", true], ["数量 4 台", false]] }
+];
+
+const BOM = [
+  ["箱体铸件", 12000], ["齿轮与轴", 18500], ["轴承与密封", 6200],
+  ["双制动器组件", 4800], ["电机接口件", 2100], ["装配人工", 3900],
+  ["涂装与试验", 2600], ["外协热处理", 3200], ["管理费与利润", 5200]
+];
+let BASE = 58500;
+let MAT = BOM.slice(0, 8).reduce((s, x) => s + x[1], 0);
+let UP = Math.round(MAT * 0.06);
+let QTYD = -Math.round((BASE + UP) * 0.03);
+let ADJPRICE = BASE + UP + QTYD;
+
+/* ================= 渲染 ================= */
+function renderHits(){
+  document.getElementById("hits").innerHTML = LEDGER.map((h, i) =>
+    '<div class="hit' + (h.best ? " best" : "") + '" id="h' + i + '">' +
+      '<div class="hh"><span class="no">' + h.no + '</span>' +
+      '<span class="t">' + h.model + ' · ' + h.cfg + ' · ' + h.qty + ' 台</span>' +
+      '<span class="sc">相似 ' + Math.round(h.sim * 100) + '%</span></div>' +
+      '<div class="hb">' + h.cust + '　' + h.date + '　成交单价 ¥' + h.price.toLocaleString() +
+      '　合计 ¥' + (h.price * h.qty).toLocaleString() + '</div>' +
+      '<div class="diff">' + h.diff.map(d =>
+        '<span class="' + (d[1] ? "same" : "") + '">' + d[0] + '</span>').join("") + '</div></div>').join("");
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function runSearch(){
+  const btn = document.getElementById("go");
+  btn.disabled = true; btn.textContent = "检索中…";
+  document.querySelectorAll(".hit").forEach(h => h.classList.remove("on"));
+  for (let i = 0; i < LEDGER.length; i++) {
+    await sleep(380);
+    document.getElementById("h" + i).classList.add("on");
+  }
+  btn.textContent = "检索完成";
+  setTimeout(() => { btn.textContent = "重新检索"; btn.disabled = false; }, 700);
+}
+
+function renderBom(){
+  document.getElementById("bom").innerHTML =
+    "<thead><tr><th>组件</th><th style='text-align:right'>金额</th><th>占比</th><th style='text-align:right'>占比</th></tr></thead><tbody>" +
+    BOM.map(([n, v]) =>
+      "<tr><td>" + n + "</td><td class='num'>¥" + v.toLocaleString() + "</td>" +
+      "<td><span class='pbar'><i style='width:" + (v / BASE * 100) + "%'></i></span></td>" +
+      "<td class='num'>" + (v / BASE * 100).toFixed(1) + "%</td></tr>").join("") +
+    "<tr class='sub'><td>合计</td><td class='num'>¥" + BASE.toLocaleString() +
+    "</td><td></td><td class='num'>100%</td></tr></tbody>";
+
+  const adj = [
+    ["基准（2024-11 成交）", BASE, ""],
+    ["材料上涨（钢材 2024→2026，+6%）", UP, "up"],
+    ["批量系数（1 台 → 3 台，−3%）", QTYD, "dn"]
+  ];
+  let run = 0;
+  document.getElementById("adj").innerHTML =
+    '<div class="base">历史报价拆开后，只有结构可复用，金额要重算。</div>' +
+    adj.map(([n, v, c]) => {
+      run += v;
+      return '<div class="a"><span class="n">' + n + '</span><span class="v ' + c + '">' +
+        (v === 0 ? "—" : (v > 0 ? "+" : "−") + "¥" + Math.abs(v).toLocaleString()) + '</span></div>';
+    }).join("") +
+    '<div class="a" style="border-bottom:0"><span class="n"><b>调整后基准价</b></span>' +
+    '<span class="v">¥' + run.toLocaleString() + '</span></div>' +
+    '<div class="a" style="border-bottom:0"><span class="n">配置尚未确认，留准备金 5%</span>' +
+    '<span class="v">¥' + Math.round(ADJPRICE * 0.05).toLocaleString() + '</span></div>' +
+    '<div style="margin-top:12px;font-size:12px;color:#667085;line-height:1.8">' +
+    '数量从 1 台到 3 台，装配与调试的固定工时不翻倍，所以给的是负向调整。</div>';
+}
+
+function renderBand(){
+  const low = Math.round(ADJPRICE * 0.97), high = Math.round(ADJPRICE * 1.05);
+  const cost = 48000, sug = 61500;
+  const min = 44000, max = 66000;
+  const pos = v => (v - min) / (max - min) * 100;
+  const px = v => pos(v).toFixed(1) + "%";
+  document.getElementById("axis").innerHTML =
+    '<div class="ln"></div>' +
+    '<div class="seg" style="left:' + px(low) + ';width:' + (pos(high) - pos(low)).toFixed(1) + '%"></div>' +
+    '<div class="mk" style="left:' + px(cost) + '"><span>成本底线 ¥' + cost.toLocaleString() + '</span></div>' +
+    '<div class="mk" style="left:' + px(sug) + ';background:#067647"><span style="color:#067647">建议 ¥' + sug.toLocaleString() + '</span></div>' +
+    '<div class="lab" style="left:' + px(low) + '">' + low.toLocaleString() + '</div>' +
+    '<div class="lab" style="left:' + px(high) + '">' + high.toLocaleString() + '</div>';
+
+  const m = (sug - cost) / sug;
+  document.getElementById("kpi").innerHTML = [
+    ["¥" + low.toLocaleString() + " – " + high.toLocaleString(), "历史调整后的参考区间"],
+    ["¥" + sug.toLocaleString(), "建议报价"],
+    [(m * 100).toFixed(0) + "%", "该报价的毛利率（目标 18%）"]
+  ].map(([n, t]) => '<div class="k3"><div class="n">' + n + '</div><div class="t">' + t + '</div></div>').join("");
+}
+
+document.getElementById("csv").addEventListener("click", () => {
+  const rows = [["组件", "金额", "占比"]].concat(BOM.map(([n, v]) => [n, v, (v / BASE * 100).toFixed(1) + "%"]));
+  rows.push(["合计", BASE, "100%"]);
+  const csv = "﻿" + rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "报价测算依据.csv"; a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+function goStep(n){
+  document.querySelectorAll(".steps button").forEach(b => b.classList.toggle("on", +b.dataset.s === n));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v" + n));
+  if (n === 2) renderHits();
+  if (n === 3) renderBom();
+  if (n === 4) renderBand();
+}
+document.querySelectorAll(".steps button").forEach(b => b.addEventListener("click", () => goStep(+b.dataset.s)));
+
+let left = 360;
+setInterval(() => {
+  left = Math.max(0, left - 1);
+  const el = document.getElementById("clock");
+  el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  el.classList.toggle("warn", left <= 60);
+}, 1000);
+
+document.getElementById("reset").addEventListener("click", () => location.reload());
+document.addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") location.reload();
+  if (e.key >= "1" && e.key <= "4") goStep(+e.key);
+});
+
+renderHits(); renderBom(); renderBand();
+document.getElementById("go").addEventListener("click", runSearch);
+
+const hs = parseInt((location.hash || "").replace("#", ""), 10);
+if (hs >= 1 && hs <= 4) goStep(hs);
+</script>
+
+
+
+
+
+
+
+
+<script id="io-spec">
+window.__IO_SPEC = {
+  mode: 'table',
+  cols: ['编号','客户','型号','配置','数量','单价','日期'],
+  optional: ['配置','日期'],
+  apply: function(map, headers, objs){
+    function g(o,c){ var i = map[c]; return i>=0 ? (o[headers[i]]||'') : ''; }
+    function num(s){ return parseFloat(String(s).replace(/[^\d.]/g,''))||0; }
+    var L = [];
+    objs.forEach(function(o){
+      var no = g(o,'编号'); if(!no) return;
+      L.push({ no: no, cust: g(o,'客户'), date: g(o,'日期')||'-', model: g(o,'型号'),
+               qty: num(g(o,'数量'))||1, cfg: g(o,'配置')||'-', price: num(g(o,'单价')),
+               sim: 1, best: false, diff: [['导入记录', true]] });
+    });
+    if(!L.length) throw new Error('没有识别到台账记录');
+    L.sort(function(a,b){ return b.price - a.price; });
+    L[0].best = true;
+    LEDGER.length = 0; L.forEach(function(x){ LEDGER.push(x); });
+    renderHits();
+    BASE = L[0].price;
+    MAT = BOM.slice(0,8).reduce(function(s,x){ return s+x[1]; }, 0);
+    UP = Math.round(MAT*0.06); QTYD = -Math.round((BASE+UP)*0.03); ADJPRICE = BASE+UP+QTYD;
+    renderBom(); renderBand(); goStep(2);
+    return '已导入 ' + LEDGER.length + ' 条历史报价，最高单价 ' + BASE.toLocaleString() + ' 元作为锚点';
+  }
+};
+</script>
+
+<script id="io-script">
+(function(){
+  var SPEC = window.__IO_SPEC || null;
+  var SVC = 'http://127.0.0.1:8765';
+  var alive = null, lastSrc = { name: '', kind: '' };
+
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+
+  function mount(){
+    var top=document.querySelector('.top'); if(!top||document.getElementById('io-btn')) return;
+    var b=el('button','io-btn off','<span class="dot2"></span>导入数据');
+    b.id='io-btn'; b.title='载入你自己的文件，全部在本机处理';
+    var anchor=document.getElementById('reset');
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(b,anchor);
+    else top.appendChild(b);
+    b.addEventListener('click',open);
+    ping(function(ok){
+      b.classList.toggle('off', !ok);
+      b.title = ok ? '本机转换服务已连接：支持 PDF / 图片 / Word / Excel / 录音'
+                   : '仅支持 CSV/TXT；要转换 PDF、图片、语音，请先运行 启动.bat';
+    });
+  }
+
+  function ping(cb){
+    if(alive !== null){ if(cb) cb(alive); return alive; }
+    fetch(SVC + '/api/ping').then(function(r){return r.json();})
+      .then(function(j){ alive = !!(j && j.ok); if(cb) cb(alive); })
+      .catch(function(){ alive = false; if(cb) cb(false); });
+    return null;
+  }
+
+  var mask;
+  function open(){
+    if(!SPEC){alert('本页未配置数据接口');return;}
+    if(mask){mask.classList.add('on'); refreshSvc(); return;}
+    mask=el('div','io-mask');
+    mask.innerHTML=
+      '<div class="io-box">'+
+      '<div class="io-h"><span class="t">导入你的数据</span>'+
+      '<span class="io-tagline">本地处理 · 不上传 · 不联网</span>'+
+      '<span class="x" id="io-x">×</span></div>'+
+      '<div class="io-pv">文件只在你本机浏览器与本机服务之间流转，不经过任何外部服务器；分析结果自动写入本地「留档」文件夹。</div>'+
+      '<div class="io-svc" id="io-svc">正在检测本机转换服务…</div>'+
+      '<div class="io-body">'+
+      '<div class="io-tabs"><button data-p="file" class="on">上传文件</button>'+
+      '<button data-p="paste">粘贴内容</button></div>'+
+      '<div class="io-pane on" id="io-p-file">'+
+      '<div class="io-drop" id="io-drop"><b>点击选择文件，或把文件拖进来</b>'+
+      'CSV / TSV / TXT　·　PDF　·　Word　·　Excel　·　PPT　·　图片　·　录音'+
+      '<div class="sub">也可直接从 Excel 复制表格粘贴</div></div>'+
+      '<input type="file" id="io-input" style="display:none" multiple>'+
+      '</div>'+
+      '<div class="io-pane" id="io-p-paste">'+
+      '<textarea class="io-ta" id="io-text" placeholder="'+(SPEC.pasteHint||'把内容粘贴到这里')+'"></textarea>'+
+      '<div class="io-tip">从 Excel 选中区域直接 Ctrl+V 也可以，制表符会自动识别。</div>'+
+      '</div>'+
+      '<div id="io-cols"></div>'+
+      '<div class="io-foot">'+
+      '<button class="io-go" id="io-run" disabled>开始分析</button>'+
+      '<button class="io-tpl" id="io-tpl">下载模板</button>'+
+      '<span class="io-msg" id="io-msg"></span>'+
+      '</div>'+
+      '<div class="io-arc" id="io-arc"></div>'+
+      '</div></div>';
+    document.body.appendChild(mask);
+    document.getElementById('io-x').onclick=close;
+    mask.addEventListener('click',function(e){if(e.target===mask)close();});
+    mask.querySelectorAll('.io-tabs button').forEach(function(b){
+      b.onclick=function(){
+        mask.querySelectorAll('.io-tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+        document.getElementById('io-p-file').classList.toggle('on',b.dataset.p==='file');
+        document.getElementById('io-p-paste').classList.toggle('on',b.dataset.p==='paste');
+      };
+    });
+    var drop=document.getElementById('io-drop'), inp=document.getElementById('io-input');
+    drop.onclick=function(){inp.click();};
+    drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=function(){drop.classList.remove('over');};
+    drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');readFiles(e.dataTransfer.files);};
+    inp.onchange=function(){readFiles(inp.files);};
+    document.getElementById('io-text').oninput=function(){
+      var t=this.value.trim();
+      if(t){ ingestText(t); lastSrc={name:'粘贴内容',kind:'paste'}; }
+      else { parsed=null; document.getElementById('io-run').disabled=true; }
+    };
+    document.getElementById('io-run').onclick=run;
+    document.getElementById('io-tpl').onclick=downloadTpl;
+    mask.classList.add('on');
+    refreshSvc();
+  }
+  function refreshSvc(){
+    var b=document.getElementById('io-svc'); if(!b) return;
+    ping(function(ok){
+      if(ok){ b.className='io-svc on'; b.innerHTML='本机转换服务已连接：PDF、图片、Word、Excel、PPT、录音都能直接读。'; }
+      else { b.className='io-svc off'; b.innerHTML='未检测到本机转换服务。CSV / TXT 仍可直接读；'+
+        '要转换 PDF、图片、语音，请先双击运行同目录下的「启动.bat」。'; }
+    });
+  }
+  function close(){ if(mask) mask.classList.remove('on'); }
+
+  var NATIVE = {csv:1,tsv:1,txt:1,md:1,json:1,log:1};
+  function readFiles(files){
+    if(!files||!files.length) return;
+    var arr=[].slice.call(files);
+    var allNative = arr.every(function(f){ var e=(f.name.split('.').pop()||'').toLowerCase(); return NATIVE[e]; });
+    if(allNative){ readNative(arr); } else { readViaService(arr); }
+  }
+  function readNative(arr){
+    var out=[], left=arr.length;
+    arr.forEach(function(f,i){
+      var r=new FileReader();
+      r.onload=function(){
+        out[i]=r.result;
+        if(--left===0){ ingestText(arr.length===1?out[0]:out.join('\n\n'));
+          lastSrc={name:arr.map(function(x){return x.name;}).join('、'),kind:'file'}; }
+      };
+      r.onerror=function(){ if(--left===0) ingestText(out.join('\n\n')); };
+      r.readAsText(f,'UTF-8');
+    });
+  }
+  function readViaService(arr){
+    renderMsg('正在本机转换 ' + arr.length + ' 个文件…','run');
+    var texts=[], tables=[], done=0, fail=[];
+    arr.forEach(function(f){
+      fetch(SVC+'/api/convert',{
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(f.name)},
+        body:f
+      }).then(function(r){return r.json();}).then(function(j){
+        if(j && j.ok){ if(j.kind==='table') tables.push(j); else texts.push(j.text||''); }
+        else { fail.push(f.name+'：'+((j&&j.error)||'转换失败')); }
+      }).catch(function(){ fail.push(f.name+'：本机服务未响应'); })
+        .finally(function(){
+          if(++done < arr.length) return;
+          if(tables.length && SPEC.mode!=='text'){
+            var t=tables[0];
+            parsed={type:'table',headers:t.headers,rows:t.rows};
+            headers=t.headers; rows=t.rows; mapping={};
+            document.getElementById('io-run').disabled=false; buildMap();
+            renderMsg('已转换「'+t.name+'」，共 '+t.rows.length+' 行','ok');
+            lastSrc={name:t.name,kind:'file'};
+          } else if(texts.length){
+            ingestText(texts.join('\n\n'));
+            renderMsg('已转换 '+texts.length+' 个文件，共 '+texts.join('').length+' 字','ok');
+            lastSrc={name:arr[0].name,kind:'file'};
+          } else {
+            renderMsg(fail.length?fail[0]:'没有可用的内容','err');
+          }
+        });
+    });
+  }
+
+  function stripBom(t){ return (t||'').replace(/^﻿/, '').replace(/﻿/g, ''); }
+  function splitRows(text){
+    var lines=text.replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim()!=='';});
+    if(!lines.length) return null;
+    var sep = (lines[0].indexOf('\t')>=0) ? '\t' : (lines[0].indexOf(',')>=0 ? ',' : null);
+    if(!sep) return null;
+    return lines.map(function(l){ return sep==='\t' ? l.split('\t') : parseCsvLine(l); });
+  }
+  function parseCsvLine(line){
+    var out=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){
+      var ch=line[i];
+      if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else { if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; }
+    }
+    out.push(cur); return out;
+  }
+
+  var parsed=null, headers=null, rows=null, mapping={};
+  function ingestText(text){
+    text = stripBom(text || '');
+    parsed=null; headers=null; rows=null;
+    if(SPEC.mode==='text'){ parsed={type:'text',text:text}; renderMsg('已读取 '+text.length+' 字','ok'); }
+    else {
+      var r=splitRows(text);
+      if(!r||r.length<2){
+        if(text.length>40){ parsed={type:'text',text:text}; renderMsg('未识别为表格，按纯文本处理（'+text.length+' 字）','ok'); }
+        else { parsed=null; renderMsg('没识别到表格结构，请确认是 CSV 或从 Excel 复制的表格','err'); }
+      } else {
+        headers=r[0].map(function(h){return stripBom(h||'').trim();});
+        rows=r.slice(1);
+        parsed={type:'table',headers:headers,rows:rows};
+        renderMsg('识别到 '+rows.length+' 行、'+headers.length+' 列','ok');
+      }
+    }
+    document.getElementById('io-run').disabled=!parsed;
+    buildMap();
+  }
+  function renderMsg(t,cls){ var m=document.getElementById('io-msg'); if(m){m.textContent=t;m.className='io-msg '+cls;} }
+
+  function buildMap(){
+    var box=document.getElementById('io-cols');
+    if(!box) return;
+    if(!parsed||parsed.type!=='table'||!SPEC.cols||!SPEC.cols.length){ box.innerHTML=''; return; }
+    mapping={};
+    var html='<div class="io-cols"><div class="hd">把表格的列对应到系统需要的字段（已自动匹配，可手动修改）</div><table>';
+    SPEC.cols.forEach(function(c){
+      var hit=headers.findIndex(function(h){ return h.indexOf(c)>=0||c.indexOf(h)>=0; });
+      mapping[c]=hit;
+      html+='<tr><td style="width:180px">'+c+(SPEC.optional&&SPEC.optional.indexOf(c)>=0?'（可选）':'')+'</td><td>'+
+        '<select data-c="'+c+'"><option value="-1">— 未对应 —</option>'+
+        headers.map(function(h,i){return '<option value="'+i+'"'+(i===hit?' selected':'')+'>'+h+'</option>';}).join('')+
+        '</select></td><td><span class="st'+(hit>=0?'':' no')+'" id="st-'+c+'">'+(hit>=0?'已匹配':'未匹配')+'</span></td></tr>';
+    });
+    html+='</table></div>';
+    box.innerHTML=html;
+    box.querySelectorAll('select').forEach(function(s){
+      s.onchange=function(){
+        mapping[s.dataset.c]=parseInt(s.value,10);
+        var st=document.getElementById('st-'+s.dataset.c);
+        st.className='st'+(s.value!=='-1'?'':' no');
+        st.textContent=s.value!=='-1'?'已匹配':'未匹配';
+      };
+    });
+  }
+
+  function run(){
+    try{
+      var msg, payload=null, count=0;
+      if(parsed.type==='text'){
+        msg=SPEC.applyText(parsed.text);
+        payload=parsed.text.slice(0,200000); count=parsed.text.length;
+      } else {
+        var objs=rows.map(function(r){
+          var o={}; headers.forEach(function(h,i){ o[h]=(r[i]||'').trim(); }); return o;
+        });
+        msg=SPEC.apply(mapping, headers, objs);
+        payload=objs.slice(0,2000); count=objs.length;
+      }
+      renderMsg(msg||'完成','ok');
+      archive(msg, payload, count);
+      setTimeout(close,900);
+    }catch(e){ renderMsg('出错：'+e.message,'err'); }
+  }
+
+  function archive(summary, payload, count){
+    var page = (document.title || '未命名').replace(/\s+/g,'');
+    fetch(SVC+'/api/save',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ page: page, filename: lastSrc.name || '粘贴内容', kind: lastSrc.kind,
+                             summary: String(summary||''), count: count, payload: payload })
+    }).then(function(r){return r.json();}).then(function(j){
+      var a=document.getElementById('io-arc');
+      if(j&&j.ok&&a) a.innerHTML='已留档：'+j.path;
+    }).catch(function(){
+      var a=document.getElementById('io-arc');
+      if(a) a.textContent='未连接本机服务，本次结果未留档（运行 启动.bat 后自动留档）';
+    });
+  }
+
+  function downloadTpl(){
+    var cols=(SPEC.mode==='text')?['文本内容']:(SPEC.cols||[]);
+    var csv='﻿'+cols.join(',')+'\r\n'+cols.map(function(){return '';}).join(',');
+    var b=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(b);
+    a.download='导入模板_'+cols.length+'列.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount);
+  else mount();
+})();
+</script>
+
+</body>
+</html>
