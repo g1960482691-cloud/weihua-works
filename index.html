@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卫华集团 · 智能业务工作台（16 个场景原型）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#111418;--sub:#5b6472;--line:#e3e6ea;--bg:#eef1f5;--card:#fff;
+  --blue:#165DFF;--dark:#0d1117;--gold:#F79009;--green:#12B76A;
+}
+body{font-family:"Microsoft YaHei","PingFang SC","Source Han Sans SC",sans-serif;background:var(--bg);color:var(--ink);
+  -webkit-font-smoothing:antialiased;font-size:14px;line-height:1.6}
+a{color:inherit;text-decoration:none}
+
+.top{background:var(--dark);color:#fff;height:60px;display:flex;align-items:center;gap:14px;padding:0 28px;
+  position:sticky;top:0;z-index:10}
+.brand{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+.top .sp{flex:1}
+.top .meta{font-size:12.5px;color:#8b95a3;letter-spacing:.4px}
+
+.hero{background:linear-gradient(135deg,#0d1117 0%,#152038 60%,#1b2a45 100%);color:#fff;padding:52px 28px 46px}
+.wrap{max-width:1180px;margin:0 auto}
+.hero h1{font-size:30px;font-weight:700;letter-spacing:.5px}
+.hero p{margin-top:14px;color:#a8b3c4;font-size:14.5px;max-width:720px}
+.tags{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap}
+.tag{font-size:12.5px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(255,255,255,.14);color:#c3cad4}
+
+main{padding:34px 28px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 20px 18px;
+  display:flex;flex-direction:column;gap:10px;transition:.18s;position:relative;overflow:hidden}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(15,23,42,.10);border-color:#cfd6e0}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--blue);opacity:.75}
+.num{font-size:12px;font-weight:700;color:var(--blue);letter-spacing:1.6px;font-variant-numeric:tabular-nums}
+.card h3{font-size:15.5px;font-weight:700;line-height:1.35}
+.card p{font-size:13px;color:var(--sub);flex:1}
+.go{font-size:12.5px;color:var(--blue);font-weight:600;display:flex;align-items:center;gap:6px;margin-top:4px}
+.go span{transition:.18s}
+.card:hover .go span{transform:translateX(4px)}
+
+.note{margin-top:34px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--gold);
+  border-radius:10px;padding:16px 20px;font-size:13px;color:var(--sub)}
+.note b{color:var(--ink)}
+footer{padding:0 28px 48px;color:#98a2b3;font-size:12.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media(max-width:640px){
+  .hero{padding:38px 18px 34px}.hero h1{font-size:23px}
+  main{padding:22px 18px 44px}.grid{grid-template-columns:1fr}
+  .top{padding:0 18px}.top .meta{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand"><span class="dot"></span>卫华集团 · 智能业务工作台</div>
+  <div class="sp"></div>
+  <div class="meta">16 个业务场景 · AI 原型演示</div>
+</div>
+
+<div class="hero">
+  <div class="wrap">
+    <h1>把日常业务里最费时的 16 个动作，做成能点开就用的原型</h1>
+    <p>覆盖备件、售后、流程、报价、图纸、文档、协议、测试、投标、客户、发货、情报、培训等环节。
+       每个页面都是一个可交互的完整流程演示，直接点击即可体验。</p>
+    <div class="tags">
+      <span class="tag">销售与客户</span><span class="tag">技术与图纸</span><span class="tag">报价与投标</span>
+      <span class="tag">售后与备件</span><span class="tag">交付与培训</span>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="wrap">
+    <div class="grid">
+
+      <a class="card" href="works/01.html"><div class="num">01</div><h3>备件申报一物多码清洗</h3>
+        <p>同一件备件在不同系统里有多种叫法，自动归一、识别重复料号，减少错订与积压。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/02.html"><div class="num">02</div><h3>售后报修智能录单</h3>
+        <p>电话报修边沟通边成单，关键信息自动填入工单，坐席不用再手敲。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/03.html"><div class="num">03</div><h3>存量流程智能体检</h3>
+        <p>把现有流程摊开做一次体检，找出冗余审批、断点和责任空档。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/04.html"><div class="num">04</div><h3>报价单智能审核</h3>
+        <p>报价单逐项比对价格、条款与配置，异常项自动标红提示复核。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/05.html"><div class="num">05</div><h3>丢单智能归因</h3>
+        <p>未成交订单自动归因，分清是价格、交期还是关系，复盘不再靠感觉。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/06.html"><div class="num">06</div><h3>非标图纸参数提取</h3>
+        <p>从非标图纸中自动抽取关键参数，直接生成可用于选型与报价的结构化数据。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/07.html"><div class="num">07</div><h3>技术文档智能推送</h3>
+        <p>按现场问题检索并主动推送对应技术文档，减少翻找资料的时间。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/08.html"><div class="num">08</div><h3>历史报价台账检索</h3>
+        <p>用自然语言查历史报价，几秒钟找出同类项目的成交价与配置。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/09.html"><div class="num">09</div><h3>技术协议风险审查</h3>
+        <p>技术协议逐条过审，高风险条款自动标记并给出修改建议。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/10.html"><div class="num">10</div><h3>出厂测试数据分析</h3>
+        <p>测试数据自动比对验收标准，生成结论与异常清单，减少人工核对。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/11.html"><div class="num">11</div><h3>投标前合规筛选</h3>
+        <p>招标文件中的资质、业绩、格式要求自动筛查，投标前先排掉硬伤。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/12.html"><div class="num">12</div><h3>客户跟进智能小结</h3>
+        <p>沟通记录自动整理成跟进小结，商机健康度一目了然，交接不用再问人。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/13.html"><div class="num">13</div><h3>发货清单与 BOM 核对</h3>
+        <p>发货清单与 BOM 逐行核对，缺件、多件、型号不符一次找齐。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/14.html"><div class="num">14</div><h3>海外招标情报漏斗</h3>
+        <p>海外招标信息汇聚成漏斗，按区域、行业、金额层层筛选出值得跟的机会。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/15.html"><div class="num">15</div><h3>公开客户名录采集</h3>
+        <p>从公开渠道采集潜在客户线索，自动去重与补全，形成可跟进的名单。</p><div class="go">打开演示 <span>→</span></div></a>
+
+      <a class="card" href="works/16.html"><div class="num">16</div><h3>培训课程包生成</h3>
+        <p>按岗位与技能缺口自动生成培训课程包，含大纲、课件要点与考核题。</p><div class="go">打开演示 <span>→</span></div></a>
+
+    </div>
+
+    <div class="note">
+      <b>说明：</b>这些页面是业务场景原型，用示例数据演示交互流程。
+      部分页面的「导入数据」功能支持直接读取 CSV / TXT，以及从 Excel 复制粘贴表格；
+      上传 PDF、Word、图片或录音的自动转换依赖本机服务，在网页演示环境下会提示未连接，属正常现象。
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>卫华集团 · 智能业务工作台</span>
+    <span>16 个场景原型 · 网页演示版</span>
+  </div>
+</footer>
+
+</body>
+</html>
