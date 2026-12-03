@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客户跟进智能小结</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","PingFang SC","Source Han Sans SC",sans-serif;background:#eef1f5;color:#111418;
+     -webkit-font-smoothing:antialiased;overflow:hidden}
+:root{--ink:#111418;--sub:#5b6472;--line:#e3e6ea;--card:#fff;--bg:#eef1f5;
+      --blue:#165DFF;--red:#D92D20;--amber:#F79009;--green:#12B76A;--violet:#7A5AF8}
+.top{height:60px;background:#0d1117;color:#fff;display:flex;align-items:center;gap:22px;padding:0 22px;position:relative;z-index:10}
+.brand{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+.steps{display:flex;gap:6px;margin-left:8px}
+.steps button{background:rgba(255,255,255,.07);color:#9aa4b2;border:0;padding:7px 14px;border-radius:7px;
+  font-size:13px;cursor:pointer;font-family:inherit;transition:.18s}
+.steps button:hover{background:rgba(255,255,255,.13);color:#fff}
+.steps button.on{background:#fff;color:#0d1117;font-weight:700}
+.sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:#8b95a3;letter-spacing:1px}
+.clock.warn{color:#F79009}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:#c3cad4;padding:6px 12px;
+  border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit}
+.ghost:hover{border-color:rgba(255,255,255,.45);color:#fff}
+main{height:calc(100vh - 60px);position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;padding:16px 22px;overflow:hidden}
+.view.on{display:flex}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;
+       overflow:hidden;min-height:0}
+.panel h3{font-size:13px;font-weight:700;padding:11px 14px;border-bottom:1px solid var(--line);color:#344054;
+          display:flex;align-items:center;gap:8px;flex:none}
+.panel h3 .cnt{margin-left:auto;font-weight:400;font-size:11.5px;color:#98a2b3}
+.hd h1{font-size:22px}
+.hd h1 em{font-style:normal;color:var(--red)}
+.hd p{color:var(--sub);font-size:13.5px;margin-top:6px}
+.go{padding:10px 20px;border-radius:8px;border:0;background:var(--blue);color:#fff;font-size:14px;
+    font-weight:700;cursor:pointer;font-family:inherit}
+.go:hover{background:#0f4fe0}
+.go:disabled{background:#c7d2fe;cursor:default}
+.bar{display:flex;align-items:center;gap:14px;flex:none;margin:12px 0 10px}
+.stat{display:flex;gap:22px;margin-left:auto;font-size:12.5px;color:#667085}
+.stat b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:5px}
+
+/* 时间线 */
+.tl{flex:1;overflow:auto;padding:6px 4px 6px 0}
+.ev{display:grid;grid-template-columns:82px 62px 1fr;gap:12px;padding:8px 14px;border-bottom:1px solid #f2f4f7;
+    font-size:12.5px;align-items:start;opacity:.35;transition:.3s}
+.ev.on{opacity:1;background:#F8FBFF}
+.ev:last-child{border-bottom:0}
+.ev .d{color:#98a2b3;font-variant-numeric:tabular-nums;font-size:11.5px}
+.ev .c{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;text-align:center}
+.ev .c.mail{background:#EFF8FF;color:#175CD3}
+.ev .c.im{background:#ECFDF3;color:#067647}
+.ev .c.meet{background:#F4F3FF;color:#5925DC}
+.ev .t{color:#344054;line-height:1.65}
+.ev .t b{color:#111418}
+
+/* 回填 */
+.fill{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0}
+.fc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;opacity:.25;transition:.35s}
+.fc.on{opacity:1;border-color:#b2ddff;background:#F8FBFF}
+.fc .h{font-size:11.5px;color:#98a2b3;letter-spacing:.5px;margin-bottom:9px;display:flex}
+.fc .h .n{margin-left:auto;color:#175CD3;font-weight:700}
+.fc ul{margin:0 0 0 16px;font-size:12.5px;line-height:1.95;color:#344054}
+.fc li{margin-bottom:3px}
+.fc .q{font-size:11.5px;color:#98a2b3;margin-top:7px;line-height:1.6;font-family:"SimSun",serif}
+
+/* 待办 */
+.todo{flex:1;overflow:auto}
+.td{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin-bottom:10px}
+.td.draft{border-color:#fedf89;background:#FFFAEB}
+.td.gap{border-color:#fecdca;background:#FEF3F2}
+.th{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.th .t{font-size:13.5px;font-weight:700;flex:1}
+.badge{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:5px;color:#fff;flex:none}
+.badge.ok{background:#12B76A}
+.badge.dr{background:#F79009}
+.badge.gp{background:#D92D20}
+.rows{display:grid;grid-template-columns:76px 1fr;gap:5px 10px;font-size:12.5px}
+.rows .k{color:#98a2b3}
+.rows .v{color:#344054}
+.rows .v.miss{color:#B42318;font-weight:700}
+
+/* 健康 */
+.health{display:grid;grid-template-columns:1fr 380px;gap:16px;flex:1;min-height:0}
+.dims{padding:14px 16px;overflow:auto}
+.dm{border-bottom:1px solid #f2f4f7;padding:12px 0}
+.dm:last-child{border-bottom:0}
+.dm .h{display:flex;align-items:center;gap:9px;margin-bottom:5px}
+.dm .n{font-size:13.5px;font-weight:700;flex:1}
+.st{font-size:11px;font-weight:800;padding:2px 8px;border-radius:5px}
+.st.v{background:#ECFDF3;color:#067647}
+.st.u{background:#F2F4F7;color:#475467}
+.dm .b{font-size:12.5px;color:#475467;line-height:1.75}
+.dm .b b{color:#B42318}
+.dm .ev2{font-size:11.5px;color:#98a2b3;margin-top:5px;font-family:"SimSun",serif}
+.ask{padding:14px 16px;font-size:12.5px;color:#475467;line-height:1.9;overflow:auto}
+.ask .q2{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:9px}
+.ask .q2 .n{font-size:11px;color:#98a2b3;margin-bottom:3px}
+.ask .q2 .t{font-size:12.5px;color:#111418;line-height:1.6}
+.foot{display:flex;gap:10px;margin-top:12px;align-items:center}
+.foot button{background:#0d1117;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:13px;
+  cursor:pointer;font-family:inherit;font-weight:600}
+.foot span{color:var(--sub);font-size:12.5px}
+
+/* ===== 可读性校准 v2（2026-11-10） ===== */
+body{font-size:15px !important}
+td,th,li,dd,dt,p{font-size:14px !important}
+th{font-size:12.5px !important}
+.num{font-size:14px !important}
+.mono,code{font-size:12.5px !important}
+.meta,.cnt,.sub,.s,.d,.d2,.c,.m,.why,.sug,.quote,.rb,.bd,.diag,.n2,.g2,.rp,.ph,
+.tag,.badge,.lvl,.lv,.pill,.src,.src6,.extm,.f,.u,.lab,.k2,.w,.g,.h2,.c2,.ttl,
+.cnt2,.lbl,.val2,.note2,.desc,.tip,.sub2{font-size:13px !important}
+.txt,.cb,.rb,.why,.bd,.pain,.rules,.qa,.align,.b,.g2,.note,.quote,.bd2,.body2{line-height:1.8 !important}
+.quote,.why,.sug,.rb,.bd,.pain,.rules,.qa,.align{max-width:1180px}
+
+/* ===== 可读性校准 v2b ===== */
+.txt,.diag,.bd,.rb,.why,.sug,.quote,.it,.li,.dr,.ev,.cb,.q,.dd2,.g2,.body,.note,.ad,.st,.w{font-size:14px !important}
+.doc p,.doc li,.q,.it,.li,.txt,.bd,.rb,.why,.quote,.sug,.pain,.rules,.qa,.align,.cb,.g2,.body,.note,.ins .bd,.st .w{max-width:1180px}
+.line,.ln2,.li .t2,.dr .n2,.mb .it,.mb .it b{font-size:14px !important}
+
+/* ===== 行级元素恢复满宽 ===== */
+.dr,.ev,.li,.it,.row,.rec,.cmpr,.band,.fld,.tr,.td2,.dr2,.qtr{max-width:none !important}
+
+/* ===== 微标签下限 12.5px ===== */
+.b-st,.b-st.dup,.b-no,.c1,.c3,.c2,.k2,.v2,.fld .v,.fld .k,.tag,.badge,.lvl,.lv,
+.r3 .t,.op .t,.mb .it .u,.chip,.extm,.ph,.src,.src6{font-size:12.5px !important}
+
+/* ===== 微标签回正 13px ===== */
+.tag,.badge,.lvl,.lv,.src,.src6,.extm,.ph,.pill{font-size:13px !important}
+</style>
+
+
+
+
+
+<style id="io-style">
+.io-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;padding:6px 13px;
+  border-radius:7px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap}
+.io-btn:hover{background:rgba(255,255,255,.22)}
+.io-btn .dot2{display:inline-block;width:6px;height:6px;border-radius:50%;background:#12B76A;margin-right:6px;
+  vertical-align:1px}
+.io-btn.off .dot2{background:#98A2B3}
+.io-mask{position:fixed;inset:0;background:rgba(13,17,23,.55);display:none;align-items:center;
+  justify-content:center;z-index:999}
+.io-mask.on{display:flex}
+.io-box{width:800px;max-height:86vh;background:#fff;border-radius:12px;display:flex;flex-direction:column;
+  overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.io-h{padding:15px 20px;border-bottom:1px solid #e3e6ea;display:flex;align-items:center;gap:10px}
+.io-h .t{font-size:15px;font-weight:700}
+.io-h .x{margin-left:auto;cursor:pointer;color:#98a2b3;font-size:19px;line-height:1}
+.io-h .x:hover{color:#111418}
+.io-pv{margin:12px 20px 0;background:#F0FDF4;border:1px solid #bbf7d0;color:#14532D;
+  border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.7}
+.io-svc{margin:8px 20px 0;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 12px;
+  background:#f2f4f7;color:#667085}
+.io-svc.on{background:#EFF8FF;color:#175CD3}
+.io-svc.off{background:#FFFAEB;color:#B54708}
+.io-body{padding:14px 20px 20px;overflow:auto}
+.io-tabs{display:flex;gap:6px;background:#f2f4f7;border-radius:8px;padding:3px;margin-bottom:14px}
+.io-tabs button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;font-size:13px;
+  cursor:pointer;font-family:inherit;color:#667085}
+.io-tabs button.on{background:#fff;color:#111418;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.io-pane{display:none}
+.io-pane.on{display:block}
+.io-drop{border:2px dashed #d0d5dd;border-radius:10px;padding:24px;text-align:center;color:#667085;
+  font-size:13px;cursor:pointer;transition:.2s;background:#fbfcfd}
+.io-drop:hover,.io-drop.over{border-color:#165DFF;background:#F5F9FF;color:#175CD3}
+.io-drop b{display:block;font-size:14px;color:#111418;margin-bottom:5px}
+.io-drop .sub{font-size:11.5px;margin-top:6px;color:#98a2b3}
+.io-ta{width:100%;height:170px;border:1px solid #e3e6ea;border-radius:9px;padding:11px 13px;font-size:12.5px;
+  font-family:Consolas,monospace;line-height:1.7;resize:vertical;outline:none}
+.io-ta:focus{border-color:#165DFF}
+.io-tip{font-size:11.5px;color:#98a2b3;margin-top:7px;line-height:1.7}
+.io-cols{margin-top:14px;border:1px solid #e3e6ea;border-radius:9px;overflow:hidden}
+.io-cols .hd{background:#f9fafb;padding:8px 12px;font-size:11.5px;color:#667085;border-bottom:1px solid #e3e6ea}
+.io-cols table{width:100%;border-collapse:collapse;font-size:12px}
+.io-cols td{padding:7px 12px;border-bottom:1px solid #f2f4f7}
+.io-cols select{border:1px solid #d0d5dd;border-radius:6px;padding:4px 8px;font-size:12px;font-family:inherit;
+  min-width:160px;background:#fff}
+.io-cols .st{font-size:11px;color:#067647;font-weight:700}
+.io-cols .st.no{color:#B42318}
+.io-foot{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f2f4f7}
+.io-go{background:#165DFF;color:#fff;border:0;padding:11px 22px;border-radius:8px;font-size:13.5px;
+  font-weight:700;cursor:pointer;font-family:inherit}
+.io-go:hover{background:#0f4fe0}
+.io-go:disabled{background:#c7d2fe;cursor:default}
+.io-tpl{background:#fff;border:1px solid #e3e6ea;color:#344054;padding:9px 16px;border-radius:8px;
+  font-size:12.5px;cursor:pointer;font-family:inherit}
+.io-msg{margin-left:auto;font-size:12.5px}
+.io-msg.ok{color:#067647}.io-msg.err{color:#B42318}
+.io-msg.run{color:#175CD3}
+.io-tagline{font-size:11px;color:#98a2b3;margin-left:auto}
+.io-arc{font-size:11.5px;color:#067647;margin-top:8px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>客户跟进智能小结</div>
+  <nav class="steps">
+    <button data-s="1" class="on">1 沟通记录</button>
+    <button data-s="2">2 结构化回填</button>
+    <button data-s="3">3 待办与承诺</button>
+    <button data-s="4">4 商机健康度</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="clock" id="clock">06:00</div>
+  <button class="ghost" id="reset">重置</button>
+</header>
+
+<main>
+  <section class="view on" id="v1">
+    <div class="hd">
+      <h1>三个月、四十七次沟通，<em>散在邮件、微信和会议里</em></h1>
+      <p>业务员月底要写跟进小结，只能靠翻记录、凭印象。翻到哪儿算哪儿。</p>
+    </div>
+    <div class="bar">
+      <button class="go" id="go">整理小结</button>
+      <div class="stat"><span>沟通记录<b>47</b></span><span>跨度<b>3 个月</b></span><span>渠道<b>3 种</b></span></div>
+    </div>
+    <div class="panel" style="flex:1">
+      <h3>沟通时间线（节选 12 条）<span class="cnt">日照港集团 · QD32/5t ×3</span></h3>
+      <div class="tl" id="tl"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v2">
+    <div class="hd">
+      <h1>不是写一段摘要，<em>是把四个字段填回档案</em></h1>
+      <p>填进去的字段能被统计、能被检索、能被预警。一段散文不行。</p>
+    </div>
+    <div class="fill" id="fill" style="margin-top:12px"></div>
+  </section>
+
+  <section class="view" id="v3">
+    <div class="hd">
+      <h1>三条待办，<em>两条客户并没有同意</em></h1>
+      <p>一条是客户明确答应的，两条是业务员自己想做的——必须标出来，不然就成了替客户许愿。</p>
+    </div>
+    <div class="todo" id="todo" style="margin-top:12px"></div>
+  </section>
+
+  <section class="view" id="v4">
+    <div class="hd">
+      <h1>五项里三项是<em>未知</em>，这才是这次整理的价值</h1>
+      <p>记录里没提，不等于不是问题。未知不是结论，是下次通话该问的问题。</p>
+    </div>
+    <div class="health" style="margin-top:12px">
+      <div class="panel"><h3>商机健康度<span class="cnt">严重度 × 证据置信度</span></h3>
+        <div class="dims" id="dims"></div></div>
+      <aside class="panel"><h3>下次必问</h3><div class="ask" id="ask"></div></aside>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================= 数据 ================= */
+const EVENTS = [
+  ["09-02", "mail", "客户发来询价函：<b>QD32/5t 双梁 3 台</b>，要求 8 个月交付"],
+  ["09-08", "im", "客户：价格能不能再优惠一些，预算比较紧"],
+  ["09-15", "meet", "技术交流会，客户设备部两人参加，我方介绍方案"],
+  ["09-22", "mail", "我方发送技术方案与初步报价"],
+  ["10-06", "im", "客户：方案看着没问题，我这边走流程"],
+  ["10-10", "mail", "我方提供业绩清单（2 项）"],
+  ["10-18", "im", "客户：能不能提供三个同吨位业绩，招标文件要求的"],
+  ["10-25", "im", "客户：交期 8 个月是不是有点紧"],
+  ["11-02", "meet", "设备部经理当面说：<b>质量最重要，价格其次</b>"],
+  ["11-05", "mail", "我方答复：可协调，但需确认排产"],
+  ["11-08", "im", "客户：下周给答复"],
+  ["11-09", "im", "客户：备件清单也发我一份"]
+];
+
+const FIELDS = [
+  ["客户诉求", [
+    "QD32/5t 双梁 3 台，8 个月交付",
+    "需要三个同吨位业绩案例",
+    "要求提供备件清单"
+  ], "09-02 询价函 / 10-18 / 11-09"],
+  ["客户顾虑", [
+    "价格偏高（09-08「预算比较紧」）",
+    "对 8 个月交期有疑问（10-25）"
+  ], "09-08 / 10-25"],
+  ["我方已承诺", [
+    "提供业绩清单 —— 10-10 已交付（仅 2 项）",
+    "答复交期 —— 11-05 已答复，待排产确认"
+  ], "10-10 / 11-05"],
+  ["记录中的空白", [
+    "从未讨论具体预算金额",
+    "从未出现最终决策人姓名或职务",
+    "从未提及竞争对手"
+  ], "全文检索无相关表述"]
+];
+
+const TODOS = [
+  { t: "11-15 前提交最终报价", who: "张经理", date: "11-15", del: "正式报价单", st: "ok",
+    note: "客户 10-06 明确表示「走流程」，按约定推进，属已确认事项。" },
+  { t: "安排参观已交付项目", who: "李工", date: "待定", del: "参观安排表", st: "dr",
+    note: "业务员 11-05 口头提及，客户未回应。属拟议事项，发送前须确认。" },
+  { t: "提供备件清单", who: "未指定", date: "未指定", del: "备件清单", st: "gp",
+    note: "客户 11-09 提出，但我方无人认领。负责人与交付日期均为缺口，需当场补。" }
+];
+
+const DIMS = [
+  { n: "时间线", st: "v", b: "12 月开标，要求 8 个月交付，节点清楚。", ev: "依据：09-02 询价函、10-25 交期讨论" },
+  { n: "需求明确度", st: "v", b: "型号、台数、交期、业绩要求均已书面确认。", ev: "依据：09-02、10-18、11-09" },
+  { n: "预算", st: "u", b: "全文中<b>没有任何金额讨论</b>。客户只说「预算比较紧」，没有数字。", ev: "未知 —— 记录未涉及" },
+  { n: "决策人", st: "u", b: "只接触到设备部。谁是最终签字人，<b>记录中从未出现</b>。", ev: "未知 —— 记录未涉及" },
+  { n: "竞争态势", st: "u", b: "客户从未提及其他供应商，<b>无法判断是否有对手在场</b>。", ev: "未知 —— 记录未涉及" }
+];
+
+const ASKS = [
+  ["这单的预算范围是多少？", "对应缺口：预算"],
+  ["最终签字的是哪位？走什么审批流程？", "对应缺口：决策人"],
+  ["目前还有几家在谈？您更倾向哪家？", "对应缺口：竞争态势"]
+];
+
+/* ================= 渲染 ================= */
+function renderTL(){
+  document.getElementById("tl").innerHTML = EVENTS.map((e, i) =>
+    '<div class="ev" id="ev' + i + '"><div class="d">' + e[0] + '</div>' +
+    '<div><span class="c ' + e[1] + '">' + ({ mail: "邮件", im: "微信", meet: "会议" })[e[1]] + '</span></div>' +
+    '<div class="t">' + e[2] + '</div></div>').join("");
+}
+
+function renderFill(){
+  document.getElementById("fill").innerHTML = FIELDS.map((f, i) =>
+    '<div class="fc" id="fc' + i + '"><div class="h">' + f[0] + '<span class="n">' +
+    (i === 3 ? "3 处" : f[1].length + " 条") + '</span></div>' +
+    '<ul>' + f[1].map(x => '<li>' + x + '</li>').join("") + '</ul>' +
+    '<div class="q">出处：' + f[2] + '</div></div>').join("");
+}
+
+function renderTodo(){
+  document.getElementById("todo").innerHTML = TODOS.map(t => {
+    const cls = t.st === "ok" ? "" : t.st === "dr" ? " draft" : " gap";
+    const bd = t.st === "ok" ? '<span class="badge ok">已确认</span>'
+             : t.st === "dr" ? '<span class="badge dr">拟议 · 发送前确认</span>'
+             : '<span class="badge gp">缺口</span>';
+    return '<div class="td' + cls + '"><div class="th"><span class="t">' + t.t + '</span>' + bd + '</div>' +
+      '<div class="rows"><span class="k">负责人</span><span class="v' + (t.who === "未指定" ? " miss" : "") + '">' + t.who + '</span>' +
+      '<span class="k">截止日期</span><span class="v' + (t.date === "待定" || t.date === "未指定" ? " miss" : "") + '">' + t.date + '</span>' +
+      '<span class="k">交付物</span><span class="v">' + t.del + '</span>' +
+      '<span class="k">说明</span><span class="v" style="color:#667085">' + t.note + '</span></div></div>';
+  }).join("");
+}
+
+function renderHealth(){
+  document.getElementById("dims").innerHTML = DIMS.map(d =>
+    '<div class="dm"><div class="h"><span class="n">' + d.n + '</span>' +
+    '<span class="st ' + d.st + '">' + (d.st === "v" ? "有据" : "未知") + '</span></div>' +
+    '<div class="b">' + d.b + '</div><div class="ev2">' + d.ev + '</div></div>').join("");
+  document.getElementById("ask").innerHTML =
+    '<div style="margin-bottom:12px;color:#667085">三个未知项，每个对应一个问题。下一次通话逐条问掉，记录就不再是空白。</div>' +
+    ASKS.map(([q, w], i) =>
+      '<div class="q2"><div class="n">' + (i + 1) + ' · ' + w + '</div><div class="t">' + q + '</div></div>').join("");
+}
+
+/* ================= 交互 ================= */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function runAll(){
+  const btn = document.getElementById("go");
+  btn.disabled = true; btn.textContent = "整理中…";
+  document.querySelectorAll(".ev").forEach(e => e.classList.remove("on"));
+  for (let i = 0; i < EVENTS.length; i++) { await sleep(150); document.getElementById("ev" + i).classList.add("on"); }
+  await sleep(300);
+  for (let i = 0; i < FIELDS.length; i++) { await sleep(320); document.getElementById("fc" + i).classList.add("on"); }
+  btn.textContent = "整理完成";
+  setTimeout(() => { btn.textContent = "重新整理"; btn.disabled = false; }, 700);
+}
+
+function goStep(n){
+  document.querySelectorAll(".steps button").forEach(b => b.classList.toggle("on", +b.dataset.s === n));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v" + n));
+}
+document.querySelectorAll(".steps button").forEach(b => b.addEventListener("click", () => goStep(+b.dataset.s)));
+
+let left = 360;
+setInterval(() => {
+  left = Math.max(0, left - 1);
+  const el = document.getElementById("clock");
+  el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  el.classList.toggle("warn", left <= 60);
+}, 1000);
+
+document.getElementById("reset").addEventListener("click", () => location.reload());
+document.addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") location.reload();
+  if (e.key >= "1" && e.key <= "4") goStep(+e.key);
+});
+
+renderTL(); renderFill(); renderTodo(); renderHealth();
+document.getElementById("go").addEventListener("click", runAll);
+document.getElementById("go").addEventListener("click", () => setTimeout(() => goStep(2), 3700));
+
+const hs = parseInt((location.hash || "").replace("#", ""), 10);
+if (hs >= 1 && hs <= 4) goStep(hs);
+</script>
+
+
+
+
+
+
+
+
+<script id="io-spec">
+window.__IO_SPEC = {
+  mode: 'text',
+  pasteHint: '把与客户的往来邮件、微信、会议记录粘进来，一行一条，最好带日期。',
+  applyText: function(text){
+    var lines = text.split(/\n+/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length > 4; });
+    if(!lines.length) throw new Error('没有识别到沟通记录');
+    EVENTS.length = 0;
+    lines.slice(0, 40).forEach(function(s, i){
+      var d = (s.match(/^(\d{1,2}[-月]\d{1,2})/) || ['', '条目'+(i+1)])[1];
+      var ch = /邮件|@/.test(s) ? 'mail' : (/会议|面谈/.test(s) ? 'meet' : 'im');
+      EVENTS.push([d, ch, s.replace(/^\S*\s*/, '')]);
+    });
+    var has = function(k){ return new RegExp(k).test(text); };
+    DIMS.length = 0;
+    DIMS.push({ n:'预算', st: has('预算|报价|价格|万元')?'v':'u',
+      b: has('预算|报价|价格|万元') ? '谈话中出现了金额或报价表述。' : '全文中<b>没有任何金额讨论</b>。',
+      ev: has('预算|报价|价格|万元') ? '依据：导入文本' : '未知 —— 记录未涉及' });
+    DIMS.push({ n:'决策人', st: has('总经理|董事长|采购总监|签字|决策')?'v':'u',
+      b: has('总经理|董事长|采购总监|签字|决策') ? '出现决策人相关表述。' : '只看到执行层，<b>签字人未出现</b>。',
+      ev: has('总经理|董事长|采购总监|签字|决策') ? '依据：导入文本' : '未知 —— 记录未涉及' });
+    DIMS.push({ n:'竞争态势', st: has('竞品|对手|另一家|科尼|三一|比价')?'v':'u',
+      b: has('竞品|对手|另一家|科尼|三一|比价') ? '提到过其他供应商。' : '客户<b>从未提及竞争对手</b>。',
+      ev: has('竞品|对手|另一家|科尼|三一|比价') ? '依据：导入文本' : '未知 —— 记录未涉及' });
+    DIMS.push({ n:'时间线', st: has('截止|开标|交付|月|周')?'v':'u',
+      b: has('截止|开标|交付|月|周') ? '文本中出现时间节点。' : '未见明确时间节点。',
+      ev: has('截止|开标|交付|月|周') ? '依据：导入文本' : '未知 —— 记录未涉及' });
+    renderTL(); renderFill(); goStep(1);
+    var unk = DIMS.filter(function(d){ return d.st==='u'; }).length;
+    return '已整理 ' + EVENTS.length + ' 条沟通记录，商机健康度中 ' + unk + ' 项为未知';
+  }
+};
+</script>
+
+<script id="io-script">
+(function(){
+  var SPEC = window.__IO_SPEC || null;
+  var SVC = 'http://127.0.0.1:8765';
+  var alive = null, lastSrc = { name: '', kind: '' };
+
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+
+  function mount(){
+    var top=document.querySelector('.top'); if(!top||document.getElementById('io-btn')) return;
+    var b=el('button','io-btn off','<span class="dot2"></span>导入数据');
+    b.id='io-btn'; b.title='载入你自己的文件，全部在本机处理';
+    var anchor=document.getElementById('reset');
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(b,anchor);
+    else top.appendChild(b);
+    b.addEventListener('click',open);
+    ping(function(ok){
+      b.classList.toggle('off', !ok);
+      b.title = ok ? '本机转换服务已连接：支持 PDF / 图片 / Word / Excel / 录音'
+                   : '仅支持 CSV/TXT；要转换 PDF、图片、语音，请先运行 启动.bat';
+    });
+  }
+
+  function ping(cb){
+    if(alive !== null){ if(cb) cb(alive); return alive; }
+    fetch(SVC + '/api/ping').then(function(r){return r.json();})
+      .then(function(j){ alive = !!(j && j.ok); if(cb) cb(alive); })
+      .catch(function(){ alive = false; if(cb) cb(false); });
+    return null;
+  }
+
+  var mask;
+  function open(){
+    if(!SPEC){alert('本页未配置数据接口');return;}
+    if(mask){mask.classList.add('on'); refreshSvc(); return;}
+    mask=el('div','io-mask');
+    mask.innerHTML=
+      '<div class="io-box">'+
+      '<div class="io-h"><span class="t">导入你的数据</span>'+
+      '<span class="io-tagline">本地处理 · 不上传 · 不联网</span>'+
+      '<span class="x" id="io-x">×</span></div>'+
+      '<div class="io-pv">文件只在你本机浏览器与本机服务之间流转，不经过任何外部服务器；分析结果自动写入本地「留档」文件夹。</div>'+
+      '<div class="io-svc" id="io-svc">正在检测本机转换服务…</div>'+
+      '<div class="io-body">'+
+      '<div class="io-tabs"><button data-p="file" class="on">上传文件</button>'+
+      '<button data-p="paste">粘贴内容</button></div>'+
+      '<div class="io-pane on" id="io-p-file">'+
+      '<div class="io-drop" id="io-drop"><b>点击选择文件，或把文件拖进来</b>'+
+      'CSV / TSV / TXT　·　PDF　·　Word　·　Excel　·　PPT　·　图片　·　录音'+
+      '<div class="sub">也可直接从 Excel 复制表格粘贴</div></div>'+
+      '<input type="file" id="io-input" style="display:none" multiple>'+
+      '</div>'+
+      '<div class="io-pane" id="io-p-paste">'+
+      '<textarea class="io-ta" id="io-text" placeholder="'+(SPEC.pasteHint||'把内容粘贴到这里')+'"></textarea>'+
+      '<div class="io-tip">从 Excel 选中区域直接 Ctrl+V 也可以，制表符会自动识别。</div>'+
+      '</div>'+
+      '<div id="io-cols"></div>'+
+      '<div class="io-foot">'+
+      '<button class="io-go" id="io-run" disabled>开始分析</button>'+
+      '<button class="io-tpl" id="io-tpl">下载模板</button>'+
+      '<span class="io-msg" id="io-msg"></span>'+
+      '</div>'+
+      '<div class="io-arc" id="io-arc"></div>'+
+      '</div></div>';
+    document.body.appendChild(mask);
+    document.getElementById('io-x').onclick=close;
+    mask.addEventListener('click',function(e){if(e.target===mask)close();});
+    mask.querySelectorAll('.io-tabs button').forEach(function(b){
+      b.onclick=function(){
+        mask.querySelectorAll('.io-tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+        document.getElementById('io-p-file').classList.toggle('on',b.dataset.p==='file');
+        document.getElementById('io-p-paste').classList.toggle('on',b.dataset.p==='paste');
+      };
+    });
+    var drop=document.getElementById('io-drop'), inp=document.getElementById('io-input');
+    drop.onclick=function(){inp.click();};
+    drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=function(){drop.classList.remove('over');};
+    drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');readFiles(e.dataTransfer.files);};
+    inp.onchange=function(){readFiles(inp.files);};
+    document.getElementById('io-text').oninput=function(){
+      var t=this.value.trim();
+      if(t){ ingestText(t); lastSrc={name:'粘贴内容',kind:'paste'}; }
+      else { parsed=null; document.getElementById('io-run').disabled=true; }
+    };
+    document.getElementById('io-run').onclick=run;
+    document.getElementById('io-tpl').onclick=downloadTpl;
+    mask.classList.add('on');
+    refreshSvc();
+  }
+  function refreshSvc(){
+    var b=document.getElementById('io-svc'); if(!b) return;
+    ping(function(ok){
+      if(ok){ b.className='io-svc on'; b.innerHTML='本机转换服务已连接：PDF、图片、Word、Excel、PPT、录音都能直接读。'; }
+      else { b.className='io-svc off'; b.innerHTML='未检测到本机转换服务。CSV / TXT 仍可直接读；'+
+        '要转换 PDF、图片、语音，请先双击运行同目录下的「启动.bat」。'; }
+    });
+  }
+  function close(){ if(mask) mask.classList.remove('on'); }
+
+  var NATIVE = {csv:1,tsv:1,txt:1,md:1,json:1,log:1};
+  function readFiles(files){
+    if(!files||!files.length) return;
+    var arr=[].slice.call(files);
+    var allNative = arr.every(function(f){ var e=(f.name.split('.').pop()||'').toLowerCase(); return NATIVE[e]; });
+    if(allNative){ readNative(arr); } else { readViaService(arr); }
+  }
+  function readNative(arr){
+    var out=[], left=arr.length;
+    arr.forEach(function(f,i){
+      var r=new FileReader();
+      r.onload=function(){
+        out[i]=r.result;
+        if(--left===0){ ingestText(arr.length===1?out[0]:out.join('\n\n'));
+          lastSrc={name:arr.map(function(x){return x.name;}).join('、'),kind:'file'}; }
+      };
+      r.onerror=function(){ if(--left===0) ingestText(out.join('\n\n')); };
+      r.readAsText(f,'UTF-8');
+    });
+  }
+  function readViaService(arr){
+    renderMsg('正在本机转换 ' + arr.length + ' 个文件…','run');
+    var texts=[], tables=[], done=0, fail=[];
+    arr.forEach(function(f){
+      fetch(SVC+'/api/convert',{
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(f.name)},
+        body:f
+      }).then(function(r){return r.json();}).then(function(j){
+        if(j && j.ok){ if(j.kind==='table') tables.push(j); else texts.push(j.text||''); }
+        else { fail.push(f.name+'：'+((j&&j.error)||'转换失败')); }
+      }).catch(function(){ fail.push(f.name+'：本机服务未响应'); })
+        .finally(function(){
+          if(++done < arr.length) return;
+          if(tables.length && SPEC.mode!=='text'){
+            var t=tables[0];
+            parsed={type:'table',headers:t.headers,rows:t.rows};
+            headers=t.headers; rows=t.rows; mapping={};
+            document.getElementById('io-run').disabled=false; buildMap();
+            renderMsg('已转换「'+t.name+'」，共 '+t.rows.length+' 行','ok');
+            lastSrc={name:t.name,kind:'file'};
+          } else if(texts.length){
+            ingestText(texts.join('\n\n'));
+            renderMsg('已转换 '+texts.length+' 个文件，共 '+texts.join('').length+' 字','ok');
+            lastSrc={name:arr[0].name,kind:'file'};
+          } else {
+            renderMsg(fail.length?fail[0]:'没有可用的内容','err');
+          }
+        });
+    });
+  }
+
+  function stripBom(t){ return (t||'').replace(/^﻿/, '').replace(/﻿/g, ''); }
+  function splitRows(text){
+    var lines=text.replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim()!=='';});
+    if(!lines.length) return null;
+    var sep = (lines[0].indexOf('\t')>=0) ? '\t' : (lines[0].indexOf(',')>=0 ? ',' : null);
+    if(!sep) return null;
+    return lines.map(function(l){ return sep==='\t' ? l.split('\t') : parseCsvLine(l); });
+  }
+  function parseCsvLine(line){
+    var out=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){
+      var ch=line[i];
+      if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else { if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; }
+    }
+    out.push(cur); return out;
+  }
+
+  var parsed=null, headers=null, rows=null, mapping={};
+  function ingestText(text){
+    text = stripBom(text || '');
+    parsed=null; headers=null; rows=null;
+    if(SPEC.mode==='text'){ parsed={type:'text',text:text}; renderMsg('已读取 '+text.length+' 字','ok'); }
+    else {
+      var r=splitRows(text);
+      if(!r||r.length<2){
+        if(text.length>40){ parsed={type:'text',text:text}; renderMsg('未识别为表格，按纯文本处理（'+text.length+' 字）','ok'); }
+        else { parsed=null; renderMsg('没识别到表格结构，请确认是 CSV 或从 Excel 复制的表格','err'); }
+      } else {
+        headers=r[0].map(function(h){return stripBom(h||'').trim();});
+        rows=r.slice(1);
+        parsed={type:'table',headers:headers,rows:rows};
+        renderMsg('识别到 '+rows.length+' 行、'+headers.length+' 列','ok');
+      }
+    }
+    document.getElementById('io-run').disabled=!parsed;
+    buildMap();
+  }
+  function renderMsg(t,cls){ var m=document.getElementById('io-msg'); if(m){m.textContent=t;m.className='io-msg '+cls;} }
+
+  function buildMap(){
+    var box=document.getElementById('io-cols');
+    if(!box) return;
+    if(!parsed||parsed.type!=='table'||!SPEC.cols||!SPEC.cols.length){ box.innerHTML=''; return; }
+    mapping={};
+    var html='<div class="io-cols"><div class="hd">把表格的列对应到系统需要的字段（已自动匹配，可手动修改）</div><table>';
+    SPEC.cols.forEach(function(c){
+      var hit=headers.findIndex(function(h){ return h.indexOf(c)>=0||c.indexOf(h)>=0; });
+      mapping[c]=hit;
+      html+='<tr><td style="width:180px">'+c+(SPEC.optional&&SPEC.optional.indexOf(c)>=0?'（可选）':'')+'</td><td>'+
+        '<select data-c="'+c+'"><option value="-1">— 未对应 —</option>'+
+        headers.map(function(h,i){return '<option value="'+i+'"'+(i===hit?' selected':'')+'>'+h+'</option>';}).join('')+
+        '</select></td><td><span class="st'+(hit>=0?'':' no')+'" id="st-'+c+'">'+(hit>=0?'已匹配':'未匹配')+'</span></td></tr>';
+    });
+    html+='</table></div>';
+    box.innerHTML=html;
+    box.querySelectorAll('select').forEach(function(s){
+      s.onchange=function(){
+        mapping[s.dataset.c]=parseInt(s.value,10);
+        var st=document.getElementById('st-'+s.dataset.c);
+        st.className='st'+(s.value!=='-1'?'':' no');
+        st.textContent=s.value!=='-1'?'已匹配':'未匹配';
+      };
+    });
+  }
+
+  function run(){
+    try{
+      var msg, payload=null, count=0;
+      if(parsed.type==='text'){
+        msg=SPEC.applyText(parsed.text);
+        payload=parsed.text.slice(0,200000); count=parsed.text.length;
+      } else {
+        var objs=rows.map(function(r){
+          var o={}; headers.forEach(function(h,i){ o[h]=(r[i]||'').trim(); }); return o;
+        });
+        msg=SPEC.apply(mapping, headers, objs);
+        payload=objs.slice(0,2000); count=objs.length;
+      }
+      renderMsg(msg||'完成','ok');
+      archive(msg, payload, count);
+      setTimeout(close,900);
+    }catch(e){ renderMsg('出错：'+e.message,'err'); }
+  }
+
+  function archive(summary, payload, count){
+    var page = (document.title || '未命名').replace(/\s+/g,'');
+    fetch(SVC+'/api/save',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ page: page, filename: lastSrc.name || '粘贴内容', kind: lastSrc.kind,
+                             summary: String(summary||''), count: count, payload: payload })
+    }).then(function(r){return r.json();}).then(function(j){
+      var a=document.getElementById('io-arc');
+      if(j&&j.ok&&a) a.innerHTML='已留档：'+j.path;
+    }).catch(function(){
+      var a=document.getElementById('io-arc');
+      if(a) a.textContent='未连接本机服务，本次结果未留档（运行 启动.bat 后自动留档）';
+    });
+  }
+
+  function downloadTpl(){
+    var cols=(SPEC.mode==='text')?['文本内容']:(SPEC.cols||[]);
+    var csv='﻿'+cols.join(',')+'\r\n'+cols.map(function(){return '';}).join(',');
+    var b=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(b);
+    a.download='导入模板_'+cols.length+'列.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount);
+  else mount();
+})();
+</script>
+
+</body>
+</html>
