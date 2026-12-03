@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>存量流程智能体检</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","PingFang SC","Source Han Sans SC",sans-serif;background:#eef1f5;color:#111418;
+     -webkit-font-smoothing:antialiased;overflow:hidden}
+:root{--ink:#111418;--sub:#5b6472;--line:#e3e6ea;--card:#fff;--bg:#eef1f5;
+      --blue:#165DFF;--red:#D92D20;--amber:#F79009;--green:#12B76A;--violet:#7A5AF8}
+.top{height:60px;background:#0d1117;color:#fff;display:flex;align-items:center;gap:22px;padding:0 22px;position:relative;z-index:10}
+.brand{font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 4px rgba(18,183,106,.18)}
+.steps{display:flex;gap:6px;margin-left:8px}
+.steps button{background:rgba(255,255,255,.07);color:#9aa4b2;border:0;padding:7px 14px;border-radius:7px;
+  font-size:13px;cursor:pointer;font-family:inherit;transition:.18s}
+.steps button:hover{background:rgba(255,255,255,.13);color:#fff}
+.steps button.on{background:#fff;color:#0d1117;font-weight:700}
+.sp{flex:1}
+.clock{font-variant-numeric:tabular-nums;font-size:13px;color:#8b95a3;letter-spacing:1px}
+.clock.warn{color:#F79009}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:#c3cad4;padding:6px 12px;
+  border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit}
+.ghost:hover{border-color:rgba(255,255,255,.45);color:#fff}
+main{height:calc(100vh - 60px);position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;padding:18px 22px;overflow:hidden}
+.view.on{display:flex}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;
+       overflow:hidden;min-height:0}
+.panel h3{font-size:13px;font-weight:700;padding:11px 14px;border-bottom:1px solid var(--line);color:#344054;
+          display:flex;align-items:center;gap:8px;flex:none}
+.panel h3 .cnt{margin-left:auto;font-weight:400;font-size:11.5px;color:#98a2b3}
+
+/* ---------- 一、两份台账 ---------- */
+.head2 h1{font-size:22px}
+.head2 h1 em{font-style:normal;color:var(--red)}
+.head2 p{color:var(--sub);font-size:13.5px;margin-top:6px}
+.duo{display:grid;grid-template-columns:1fr 76px 1fr;gap:0;flex:1;min-height:0;margin-top:16px}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.mid .ln{width:1px;flex:1;border-left:2px dashed #d0d5dd}
+.mid .badge{font-size:11.5px;color:var(--red);background:#FEF3F2;border:1px solid #fecdca;
+  padding:5px 8px;border-radius:6px;text-align:center;line-height:1.5;font-weight:700}
+.tlist{overflow:auto;flex:1}
+.trow{display:grid;grid-template-columns:1fr 64px 84px;gap:8px;padding:9px 14px;border-bottom:1px solid #f2f4f7;
+      font-size:12.5px;align-items:center}
+.trow:last-child{border-bottom:0}
+.trow:hover{background:#fafbfc}
+.trow .nm{font-weight:600}
+.trow .n{color:#98a2b3;font-variant-numeric:tabular-nums;text-align:right}
+.trow .d{color:#98a2b3;font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
+.trow.bad{background:#FEF3F2}
+.trow.bad .nm{color:#B42318}
+.ptab{width:100%;border-collapse:collapse;font-size:12.5px}
+.ptab th{background:#f9fafb;text-align:left;padding:8px 12px;font-size:11.5px;color:#667085;
+         border-bottom:1px solid var(--line);position:sticky;top:0;white-space:nowrap}
+.ptab td{padding:7px 12px;border-bottom:1px solid #f2f4f7;white-space:nowrap}
+.ptab td.num{text-align:right;font-variant-numeric:tabular-nums}
+.ptab tr:hover td{background:#fafbfc}
+
+/* ---------- 二、体检 ---------- */
+.chk{display:grid;grid-template-columns:330px 1fr;gap:16px;flex:1;min-height:0}
+.go{margin:16px;padding:13px;border-radius:9px;border:0;background:var(--blue);color:#fff;font-size:15px;
+    font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:.5px;flex:none}
+.go:hover{background:#0f4fe0}
+.go:disabled{background:#c7d2fe;cursor:default}
+.stages{list-style:none;padding:0 16px 16px;flex:1}
+.stages li{display:flex;gap:11px;padding:11px 0;font-size:13px;color:#98a2b3;align-items:flex-start}
+.stages li .ic{width:18px;height:18px;border-radius:50%;border:2px solid #d0d5dd;flex:none;margin-top:1px;
+  display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff}
+.stages li.act{color:var(--ink)}
+.stages li.act .ic{border-color:var(--blue);animation:pulse 1s infinite}
+.stages li.done{color:#344054}
+.stages li.done .ic{border-color:var(--green);background:var(--green)}
+.stages li.done .ic::after{content:"✓";font-size:11px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(22,93,255,.5)}50%{box-shadow:0 0 0 5px rgba(22,93,255,0)}}
+.stages li small{display:block;color:#98a2b3;font-size:11.5px;margin-top:3px;line-height:1.5}
+.feed{flex:1;overflow:auto;padding:10px 14px;font-family:Consolas,"Courier New",monospace;font-size:11.5px;
+      line-height:1.9;color:#344054;background:#fbfcfd}
+.feed .l{white-space:pre-wrap;word-break:break-all;animation:fade .2s}
+.feed .l.hit{color:var(--red)}
+.feed .l.ok{color:#0e7a4f}
+@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.kbig{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px;flex:none}
+.kb{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px}
+.kb .n{font-size:29px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.kb .t{font-size:12px;color:var(--sub);margin-top:4px}
+
+/* ---------- 三、处置 ---------- */
+.dl{display:grid;grid-template-columns:1fr 330px;gap:16px;flex:1;min-height:0}
+.cards{overflow:auto;padding-right:4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-bottom:10px;
+      transition:.25s;border-left:3px solid var(--red)}
+.card.over{border-left-color:var(--amber)}
+.card.self{border-left-color:var(--violet)}
+.card.name{border-left-color:#98a2b3}
+.card.gone{opacity:0;transform:translateX(26px);height:0;padding:0;margin:0;border:0;overflow:hidden}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;flex:none}
+.tag.noauth{background:#FEF3F2;color:#B42318}
+.tag.over{background:#FFFAEB;color:#B54708}
+.tag.self{background:#F4F3FF;color:#5925DC}
+.tag.name{background:#F2F4F7;color:#475467}
+.tag.mat{background:#D92D20;color:#fff}
+.tag.sig{background:#F79009;color:#fff}
+.tag.gen{background:#F2F4F7;color:#475467}
+.tag2{font-size:11px;color:#98a2b3;border:1px solid #e4e7ec;padding:1px 6px;border-radius:4px;flex:none}
+.comp{color:#067647;font-size:11.5px}
+.ch .t{font-size:13.5px;font-weight:700;flex:1}
+.ch .f{font-size:11.5px;color:#98a2b3}
+.cb{font-size:12.5px;color:#475467;line-height:1.8}
+.cb code{font-family:Consolas,monospace;background:#f4f6f8;padding:1px 5px;border-radius:4px;font-size:11.5px}
+.acts{display:flex;gap:8px;margin-top:9px}
+.acts button{border:1px solid var(--line);background:#fff;padding:5px 12px;border-radius:7px;font-size:12.5px;
+  cursor:pointer;font-family:inherit;color:#344054}
+.acts button.pri{background:#0d1117;color:#fff;border-color:#0d1117}
+.acts button:hover{border-color:#98a2b3}
+.mem{background:#F0FDF4;border:1px solid #bbf7d0;color:#15803d;padding:9px 12px;border-radius:8px;
+     font-size:12.5px;margin-bottom:10px;display:none}
+.mem.on{display:block}
+.side .blk{padding:12px 14px;border-bottom:1px solid #f2f4f7}
+.side .blk:last-child{border-bottom:0}
+.side .lab{font-size:11.5px;color:#98a2b3;margin-bottom:5px}
+.side .val{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.side .val.red{color:var(--red)}
+.side .sev{display:flex;gap:8px;font-size:12px}
+.side .sev span{padding:3px 9px;border-radius:6px;font-weight:700}
+.side .sev .m{background:#D92D20;color:#fff}
+.side .sev .s{background:#F79009;color:#fff}
+.side .sev .g{background:#F2F4F7;color:#475467}
+.agg{padding:0 16px 14px;font-size:12.5px;line-height:1.9;color:#344054}
+.agg .t{font-weight:700;margin:6px 0 5px;font-size:12.5px}
+.agg .it{display:flex;gap:9px;align-items:baseline;padding:4px 0;border-bottom:1px dashed #f2f4f7}
+.agg .it .n{font-weight:700;flex:1}
+.agg .it .b{font-size:11px;padding:1px 7px;border-radius:4px;font-weight:700}
+.agg .it .b.m{background:#D92D20;color:#fff}
+.agg .it .b.s{background:#F79009;color:#fff}
+.agg .it .b.g{background:#F2F4F7;color:#475467}
+
+/* ---------- 四、报告 ---------- */
+.rep{display:grid;grid-template-columns:1fr 380px;gap:16px;flex:1;min-height:0}
+.big{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:16px}
+.bign{padding:14px 16px;border:1px solid var(--line);border-radius:9px}
+.bign .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.bign .t{font-size:12px;color:#667085;margin-top:3px}
+.dist{padding:0 16px 16px}
+.dist .r{margin-bottom:12px}
+.dist .r .h{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+.dist .track{height:9px;background:#f2f4f7;border-radius:5px;overflow:hidden}
+.dist .fill{height:100%;border-radius:5px;transition:width .9s}
+.foot{display:flex;gap:10px;margin-top:12px;align-items:center}
+.foot button{background:#0d1117;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:13px;
+  cursor:pointer;font-family:inherit;font-weight:600}
+.foot span{color:var(--sub);font-size:12.5px}
+
+/* ===== 可读性校准 v2（2026-11-10） ===== */
+body{font-size:15px !important}
+td,th,li,dd,dt,p{font-size:14px !important}
+th{font-size:12.5px !important}
+.num{font-size:14px !important}
+.mono,code{font-size:12.5px !important}
+.meta,.cnt,.sub,.s,.d,.d2,.c,.m,.why,.sug,.quote,.rb,.bd,.diag,.n2,.g2,.rp,.ph,
+.tag,.badge,.lvl,.lv,.pill,.src,.src6,.extm,.f,.u,.lab,.k2,.w,.g,.h2,.c2,.ttl,
+.cnt2,.lbl,.val2,.note2,.desc,.tip,.sub2{font-size:13px !important}
+.txt,.cb,.rb,.why,.bd,.pain,.rules,.qa,.align,.b,.g2,.note,.quote,.bd2,.body2{line-height:1.8 !important}
+.quote,.why,.sug,.rb,.bd,.pain,.rules,.qa,.align{max-width:1180px}
+
+/* ===== 可读性校准 v2b ===== */
+.txt,.diag,.bd,.rb,.why,.sug,.quote,.it,.li,.dr,.ev,.cb,.q,.dd2,.g2,.body,.note,.ad,.st,.w{font-size:14px !important}
+.doc p,.doc li,.q,.it,.li,.txt,.bd,.rb,.why,.quote,.sug,.pain,.rules,.qa,.align,.cb,.g2,.body,.note,.ins .bd,.st .w{max-width:1180px}
+.line,.ln2,.li .t2,.dr .n2,.mb .it,.mb .it b{font-size:14px !important}
+
+/* ===== 行级元素恢复满宽 ===== */
+.dr,.ev,.li,.it,.row,.rec,.cmpr,.band,.fld,.tr,.td2,.dr2,.qtr{max-width:none !important}
+
+/* ===== 微标签下限 12.5px ===== */
+.b-st,.b-st.dup,.b-no,.c1,.c3,.c2,.k2,.v2,.fld .v,.fld .k,.tag,.badge,.lvl,.lv,
+.r3 .t,.op .t,.mb .it .u,.chip,.extm,.ph,.src,.src6{font-size:12.5px !important}
+
+/* ===== 微标签回正 13px ===== */
+.tag,.badge,.lvl,.lv,.src,.src6,.extm,.ph,.pill{font-size:13px !important}
+</style>
+
+
+
+
+
+<style id="io-style">
+.io-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;padding:6px 13px;
+  border-radius:7px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:600;white-space:nowrap}
+.io-btn:hover{background:rgba(255,255,255,.22)}
+.io-btn .dot2{display:inline-block;width:6px;height:6px;border-radius:50%;background:#12B76A;margin-right:6px;
+  vertical-align:1px}
+.io-btn.off .dot2{background:#98A2B3}
+.io-mask{position:fixed;inset:0;background:rgba(13,17,23,.55);display:none;align-items:center;
+  justify-content:center;z-index:999}
+.io-mask.on{display:flex}
+.io-box{width:800px;max-height:86vh;background:#fff;border-radius:12px;display:flex;flex-direction:column;
+  overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.io-h{padding:15px 20px;border-bottom:1px solid #e3e6ea;display:flex;align-items:center;gap:10px}
+.io-h .t{font-size:15px;font-weight:700}
+.io-h .x{margin-left:auto;cursor:pointer;color:#98a2b3;font-size:19px;line-height:1}
+.io-h .x:hover{color:#111418}
+.io-pv{margin:12px 20px 0;background:#F0FDF4;border:1px solid #bbf7d0;color:#14532D;
+  border-radius:8px;padding:9px 12px;font-size:12.5px;line-height:1.7}
+.io-svc{margin:8px 20px 0;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 12px;
+  background:#f2f4f7;color:#667085}
+.io-svc.on{background:#EFF8FF;color:#175CD3}
+.io-svc.off{background:#FFFAEB;color:#B54708}
+.io-body{padding:14px 20px 20px;overflow:auto}
+.io-tabs{display:flex;gap:6px;background:#f2f4f7;border-radius:8px;padding:3px;margin-bottom:14px}
+.io-tabs button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;font-size:13px;
+  cursor:pointer;font-family:inherit;color:#667085}
+.io-tabs button.on{background:#fff;color:#111418;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.io-pane{display:none}
+.io-pane.on{display:block}
+.io-drop{border:2px dashed #d0d5dd;border-radius:10px;padding:24px;text-align:center;color:#667085;
+  font-size:13px;cursor:pointer;transition:.2s;background:#fbfcfd}
+.io-drop:hover,.io-drop.over{border-color:#165DFF;background:#F5F9FF;color:#175CD3}
+.io-drop b{display:block;font-size:14px;color:#111418;margin-bottom:5px}
+.io-drop .sub{font-size:11.5px;margin-top:6px;color:#98a2b3}
+.io-ta{width:100%;height:170px;border:1px solid #e3e6ea;border-radius:9px;padding:11px 13px;font-size:12.5px;
+  font-family:Consolas,monospace;line-height:1.7;resize:vertical;outline:none}
+.io-ta:focus{border-color:#165DFF}
+.io-tip{font-size:11.5px;color:#98a2b3;margin-top:7px;line-height:1.7}
+.io-cols{margin-top:14px;border:1px solid #e3e6ea;border-radius:9px;overflow:hidden}
+.io-cols .hd{background:#f9fafb;padding:8px 12px;font-size:11.5px;color:#667085;border-bottom:1px solid #e3e6ea}
+.io-cols table{width:100%;border-collapse:collapse;font-size:12px}
+.io-cols td{padding:7px 12px;border-bottom:1px solid #f2f4f7}
+.io-cols select{border:1px solid #d0d5dd;border-radius:6px;padding:4px 8px;font-size:12px;font-family:inherit;
+  min-width:160px;background:#fff}
+.io-cols .st{font-size:11px;color:#067647;font-weight:700}
+.io-cols .st.no{color:#B42318}
+.io-foot{display:flex;gap:10px;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #f2f4f7}
+.io-go{background:#165DFF;color:#fff;border:0;padding:11px 22px;border-radius:8px;font-size:13.5px;
+  font-weight:700;cursor:pointer;font-family:inherit}
+.io-go:hover{background:#0f4fe0}
+.io-go:disabled{background:#c7d2fe;cursor:default}
+.io-tpl{background:#fff;border:1px solid #e3e6ea;color:#344054;padding:9px 16px;border-radius:8px;
+  font-size:12.5px;cursor:pointer;font-family:inherit}
+.io-msg{margin-left:auto;font-size:12.5px}
+.io-msg.ok{color:#067647}.io-msg.err{color:#B42318}
+.io-msg.run{color:#175CD3}
+.io-tagline{font-size:11px;color:#98a2b3;margin-left:auto}
+.io-arc{font-size:11.5px;color:#067647;margin-top:8px;word-break:break-all}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span>存量流程智能体检</div>
+  <nav class="steps">
+    <button data-s="1" class="on">1 两份台账</button>
+    <button data-s="2">2 开始体检</button>
+    <button data-s="3">3 逐条处置</button>
+    <button data-s="4">4 体检报告</button>
+  </nav>
+  <div class="sp"></div>
+  <div class="clock" id="clock">06:00</div>
+  <button class="ghost" id="reset">重置</button>
+</header>
+
+<main>
+  <!-- 1 -->
+  <section class="view on" id="v1">
+    <div class="head2">
+      <h1>流程照旧跑，权限已经改了 —— <em>两边从来没对过</em></h1>
+      <p>左边是 OA 里在跑的 9 条审批流程，右边是上个月调整完的权限表。流程是谁建的、多久没改过，没人说得清。</p>
+    </div>
+    <div class="duo">
+      <div class="panel">
+        <h3>OA 流程定义<span class="cnt" id="fstat"></span></h3>
+        <div class="tlist" id="flows"></div>
+      </div>
+      <div class="mid">
+        <div class="ln"></div>
+        <div class="badge">从未<br>比对</div>
+        <div class="ln"></div>
+      </div>
+      <div class="panel">
+        <h3>权限表 · 2025 年 10 月版<span class="cnt" id="pstat"></span></h3>
+        <div style="overflow:auto;flex:1"><table class="ptab" id="ptab"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="view" id="v2">
+    <div class="chk">
+      <div class="panel">
+        <h3>体检流水线</h3>
+        <button class="go" id="go">开始体检</button>
+        <ol class="stages" id="stages"></ol>
+      </div>
+      <div class="panel">
+        <h3>比对日志</h3>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+    <div class="kbig" id="kbig"></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="view" id="v3">
+    <div class="dl">
+      <div class="cards" id="cards"></div>
+      <aside class="panel side">
+        <h3>影响面</h3>
+        <div class="blk"><div class="lab">确认整改后需重新配置的流程</div><div class="val" id="s_flow">—</div></div>
+        <div class="blk"><div class="lab">涉及审批人</div><div class="val" id="s_ppl">—</div></div>
+        <div class="blk"><div class="lab">近一年经这些节点的业务量</div><div class="val" id="s_amt">—</div></div>
+        <div class="blk"><div class="lab">最高单笔风险敞口</div><div class="val red" id="s_max">—</div></div>
+        <div class="blk"><div class="lab">按严重程度分级</div><div class="sev" id="s_sev">—</div></div>
+        <div class="blk" style="font-size:12px;color:#667085;line-height:1.8">
+          左侧每一条都可以<b>确认整改</b>或<b>标记误报</b>。标记误报的，下次体检不再提示——判断权始终在管理员手里。
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="view" id="v4">
+    <div class="rep">
+      <div class="panel">
+        <h3>体检报告 · 2026 年 11 月</h3>
+        <div class="big" id="big"></div>
+        <div class="dist" id="dist"></div>
+        <div class="agg" id="agg"></div>
+        <div class="foot">
+          <button id="csv">导出整改清单（CSV）</button>
+          <span>抄送内审与流程管理员，逐条闭环。</span>
+        </div>
+      </div>
+      <aside class="panel">
+        <h3>结论</h3>
+        <div style="padding:16px;font-size:13px;line-height:1.95;color:#344054" id="concl"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================= 数据 ================= */
+const PEOPLE = [
+  { name: "王磊", dept: "采购部", roles: ["采购主管"], limit: 2000000 },
+  { name: "刘敏", dept: "财务部", roles: ["财务专员"], limit: 100000 },
+  { name: "张涛", dept: "财务部", roles: ["财务经理"], limit: 1000000 },
+  { name: "李娜", dept: "行政部", roles: ["行政专员"], limit: 20000 },
+  { name: "赵刚", dept: "生产部", roles: ["生产经理", "部门经理"], limit: 500000 },
+  { name: "陈静", dept: "人力资源部", roles: ["人事专员"], limit: 50000 },
+  { name: "孙芳", dept: "财务部", roles: ["财务经理"], limit: 1000000 },
+  { name: "周勇", dept: "生产部", roles: ["设备主管"], limit: 200000 },
+  { name: "吴敏", dept: "采购部", roles: ["采购专员"], limit: 50000 },
+  { name: "郑昊", dept: "总经理办公室", roles: ["总经理"], limit: 50000000 },
+  { name: "冯磊", dept: "技术部", roles: ["技术经理"], limit: 500000 },
+  { name: "许婷", dept: "行政部", roles: ["行政经理"], limit: 200000 }
+];
+
+const FLOWS = [
+  { name: "采购申请审批", dept: "采购部", updated: "2023-04-18", vol: 412, amt: 38600000,
+    nodes: [
+      { n: "提交申请", type: "apply", who: "王磊" },
+      { n: "部门经理审批", type: "approve", who: "赵刚", role: "部门经理", limit: 500000 },
+      { n: "采购部审核", type: "approve", who: "王磊", role: "采购主管", limit: 2000000 },
+      { n: "财务审批", type: "approve", who: "刘敏", role: "财务经理", limit: 1000000 },
+      { n: "总经理审批", type: "approve", who: "郑昊", role: "总经理", limit: 50000000 }
+    ] },
+  { name: "备件领用审批", dept: "生产部", updated: "2023-09-02", vol: 1860, amt: 4200000,
+    nodes: [
+      { n: "车间提交", type: "apply", who: "班组" },
+      { n: "设备主管审批", type: "approve", who: "周勇", role: "设备主管", limit: 200000 },
+      { n: "仓储确认", type: "approve", who: "李娜", role: "仓储主管", limit: 50000 }
+    ] },
+  { name: "出差报销流程", dept: "财务部", updated: "2024-01-15", vol: 970, amt: 6100000,
+    nodes: [
+      { n: "员工提交", type: "apply", who: "员工" },
+      { n: "部门经理审批", type: "approve", who: "赵刚", role: "部门经理", limit: 500000 },
+      { n: "财务审核", type: "approve", who: "张涛", role: "财务经理", limit: 1000000 },
+      { n: "出纳付款", type: "approve", who: "陈静", role: "出纳", limit: 200000 }
+    ] },
+  { name: "合同评审流程", dept: "营销中心", updated: "2022-11-30", vol: 268, amt: 156000000,
+    nodes: [
+      { n: "销售提交", type: "apply", who: "销售员" },
+      { n: "法务审核", type: "approve", who: "许婷", role: "法务专员", limit: 5000000 },
+      { n: "财务审核", type: "approve", who: "孙芳", role: "财务经理", limit: 3000000 },
+      { n: "总经理审批", type: "approve", who: "郑昊", role: "总经理", limit: 50000000 }
+    ] },
+  { name: "用章审批", dept: "行政部", updated: "2024-03-08", vol: 640, amt: 0,
+    nodes: [
+      { n: "员工提交", type: "apply", who: "员工" },
+      { n: "行政经理审批", type: "approve", who: "许婷", role: "行政经理", limit: 200000 },
+      { n: "总经理审批", type: "approve", who: "郑昊", role: "总经理", limit: 50000000 }
+    ] },
+  { name: "供应商准入", dept: "采购部", updated: "2023-06-21", vol: 74, amt: 0,
+    nodes: [
+      { n: "采购员提交", type: "apply", who: "吴敏" },
+      { n: "采购部审核", type: "approve", who: "王磊", role: "采购主管", limit: 2000000 },
+      { n: "质量审核", type: "approve", who: "冯磊", role: "技术经理", limit: 500000 },
+      { n: "财务审核", type: "approve", who: "张涛", role: "财务经理", limit: 1000000 }
+    ] },
+  { name: "设备维修派工", dept: "生产部", updated: "2023-12-04", vol: 523, amt: 8700000,
+    nodes: [
+      { n: "设备主管提交", type: "apply", who: "周勇" },
+      { n: "生产经理审批", type: "approve", who: "赵刚", role: "生产经理", limit: 300000 },
+      { n: "财务审批", type: "approve", who: "刘敏", role: "财务经理", limit: 500000 }
+    ] },
+  { name: "加班申请", dept: "人力资源部", updated: "2024-05-19", vol: 2340, amt: 0,
+    nodes: [
+      { n: "员工提交", type: "apply", who: "员工" },
+      { n: "部门经理审批", type: "approve", who: "赵刚", role: "部门经理", limit: 300000 },
+      { n: "人事审核", type: "approve", who: "陈静", role: "人事专员", limit: 80000 }
+    ] },
+  { name: "行政费用报销", dept: "财务部", updated: "2023-02-11", vol: 380, amt: 1900000,
+    nodes: [
+      { n: "采购员提交", type: "apply", who: "吴敏" },
+      { n: "采购付款审核", type: "approve", who: "王磊", role: "采购主管", limit: 2000000 },
+      { n: "供应商对账", type: "approve", who: "张涛", role: "财务经理", limit: 1000000 }
+    ] }
+];
+
+/* ================= 体检逻辑 ================= */
+const wan = n => n >= 100000000 ? (n / 100000000).toFixed(1) + " 亿" : n >= 10000 ? Math.round(n / 10000).toLocaleString("zh-CN") + " 万" : n.toLocaleString("zh-CN") + " 元";
+const TYPE = {
+  noauth: { label: "无权审批", cls: "noauth" },
+  over: { label: "超限额", cls: "over" },
+  self: { label: "自审", cls: "self" },
+  name: { label: "名称错位", cls: "name" }
+};
+
+let dismissed = new Set();
+let risks = [];
+
+function check(){
+  const out = [];
+  FLOWS.forEach(f => {
+    const applicant = (f.nodes.find(n => n.type === "apply") || {}).who;
+    f.nodes.forEach((n, i) => {
+      if (n.type !== "approve") return;
+      const p = PEOPLE.find(x => x.name === n.who);
+      if (!p) return;
+      const noauth = n.role && !p.roles.includes(n.role);
+      if (noauth) {
+        out.push({ k: f.name + i + "a", type: "noauth", flow: f, node: n, person: p,
+          why: "审批人 " + p.name + "（" + p.dept + "·" + p.roles.join(" / ") + "）不在节点授权角色「" + n.role + "」内" });
+      } else if (n.limit && p.limit < n.limit) {
+        out.push({ k: f.name + i + "b", type: "over", flow: f, node: n, person: p,
+          why: "节点放行上限 " + wan(n.limit) + "，该审批人权限额度仅 " + wan(p.limit) +
+               "，缺口 " + wan(n.limit - p.limit) });
+      }
+      if (applicant && n.who === applicant) {
+        out.push({ k: f.name + i + "c", type: "self", flow: f, node: n, person: p,
+          why: "申请与审批同为 " + p.name + "，职责分离失效" });
+      }
+    });
+    if (/报销/.test(f.name) && f.nodes.some(n => /采购付款|供应商/.test(n.n))) {
+      out.push({ k: f.name + "d", type: "name", flow: f, node: f.nodes[1],
+        why: "流程名为「报销」，节点实际是采购付款与供应商对账，按名称检索会漏盘" });
+    }
+  });
+  return decorate(out);
+}
+
+const SEV = { mat: { n: "重大", c: "mat" }, sig: { n: "重要", c: "sig" }, gen: { n: "一般", c: "gen" } };
+const COMP = { "设备维修派工|财务审批": "月度抽查（财务经理抽检 10%）" };
+
+function sevOf(r){
+  if (r.type === "name") return "gen";
+  const lim = (r.node && r.node.limit) || 0;
+  const gap = r.type === "over" ? lim - r.person.limit : lim;
+  if (r.type === "self") return gap >= 1000000 ? "sig" : "gen";
+  if (gap >= 1000000) return "mat";
+  if (gap >= 300000) return "sig";
+  return "gen";
+}
+
+function decorate(list){
+  list.forEach(r => {
+    const c = COMP[r.flow.name + "|" + r.node.n];
+    if (c) r.comp = c;
+    r.sev = sevOf(r);
+    if (r.comp && r.sev === "sig") r.sev = "gen";
+  });
+  return list;
+}
+
+function activeRisks(){ return risks.filter(r => !dismissed.has(r.k)); }
+
+/* ================= 渲染 ================= */
+function renderFlows(){
+  const bad = new Set(risks.map(r => r.flow.name));
+  document.getElementById("flows").innerHTML = FLOWS.map(f =>
+    '<div class="trow' + (bad.has(f.name) ? " bad" : "") + '">' +
+      '<div class="nm">' + f.name + '</div>' +
+      '<div class="n">' + f.nodes.length + ' 节点</div>' +
+      '<div class="d">' + f.updated + '</div></div>').join("");
+  document.getElementById("fstat").textContent = FLOWS.length + " 条 · 共 " +
+    FLOWS.reduce((s, f) => s + f.nodes.length, 0) + " 个节点";
+}
+
+function renderPeople(){
+  document.getElementById("ptab").innerHTML =
+    "<thead><tr><th>姓名</th><th>部门</th><th>角色</th><th style='text-align:right'>单笔额度</th></tr></thead><tbody>" +
+    PEOPLE.map(p => "<tr><td>" + p.name + "</td><td>" + p.dept + "</td><td>" + p.roles.join(" / ") +
+      "</td><td class='num'>" + wan(p.limit) + "</td></tr>").join("") + "</tbody>";
+  document.getElementById("pstat").textContent = PEOPLE.length + " 人";
+}
+
+const STAGES = [
+  ["解析流程定义", "读出每条流程的节点、审批人与放行额度"],
+  ["解析权限表", "读出每个人的部门、角色与单笔额度"],
+  ["逐节点比对", "审批人是否在授权角色内、额度是否够"],
+  ["输出风险清单", "按类型分组，附影响范围与整改建议"]
+];
+
+function renderStages(){
+  document.getElementById("stages").innerHTML = STAGES.map((s, i) =>
+    '<li id="st' + i + '"><span class="ic"></span><div><b>' + s[0] + '</b><small>' + s[1] + '</small></div></li>').join("");
+  document.getElementById("kbig").innerHTML = [
+    ["—", "比对流程"], ["—", "比对节点"], ["—", "发现风险"], ["—", "涉及金额"]
+  ].map(([n, t]) => '<div class="kb"><div class="n" style="color:#d0d5dd">' + n + '</div><div class="t">' + t + '</div></div>').join("");
+  feed("等待指令 … 已载入 " + FLOWS.length + " 条流程、" + PEOPLE.length + " 名审批人");
+}
+
+function feed(txt, cls){
+  const f = document.getElementById("feed");
+  const d = document.createElement("div");
+  d.className = "l" + (cls ? " " + cls : "");
+  d.textContent = txt;
+  f.appendChild(d);
+  f.scrollTop = f.scrollHeight;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function runCheck(){
+  const btn = document.getElementById("go");
+  btn.disabled = true; btn.textContent = "体检中…";
+  document.getElementById("feed").innerHTML = "";
+  STAGES.forEach((_, i) => document.getElementById("st" + i).className = "");
+  risks = check();
+
+  document.getElementById("st0").className = "act";
+  feed("[解析] 读取 " + FLOWS.length + " 条流程定义 …");
+  await sleep(500);
+  const nodes = FLOWS.reduce((s, f) => s + f.nodes.length, 0);
+  feed("[解析] 共 " + nodes + " 个节点，其中审批节点 " +
+    FLOWS.reduce((s, f) => s + f.nodes.filter(n => n.type === "approve").length, 0) + " 个", "ok");
+  document.getElementById("st0").className = "done";
+
+  document.getElementById("st1").className = "act";
+  await sleep(450);
+  feed("[解析] 权限表 " + PEOPLE.length + " 人，角色 " + new Set(PEOPLE.flatMap(p => p.roles)).size + " 类", "ok");
+  document.getElementById("st1").className = "done";
+
+  document.getElementById("st2").className = "act";
+  await sleep(350);
+  feed("[比对] 逐节点核对授权角色与额度上限 …");
+  for (const r of risks.slice(0, 8)) {
+    await sleep(220);
+    feed("[" + TYPE[r.type].label + "] " + r.flow.name + " · " + r.node.n + "　" + r.why, "hit");
+  }
+  if (risks.length > 8) feed("    … 另有 " + (risks.length - 8) + " 处");
+  document.getElementById("st2").className = "done";
+
+  document.getElementById("st3").className = "act";
+  await sleep(400);
+  const amt = FLOWS.filter(f => new Set(risks.map(r => r.flow.name)).has(f.name))
+                   .reduce((s, f) => s + f.amt, 0);
+  feed("[输出] 风险 " + risks.length + " 处，涉及流程 " +
+    new Set(risks.map(r => r.flow.name)).size + " 条", "ok");
+  document.getElementById("st3").className = "done";
+
+  document.getElementById("kbig").innerHTML = [
+    [FLOWS.length, "比对流程"], [nodes, "比对节点"],
+    [risks.length, "发现风险"], [wan(amt), "涉及金额"]
+  ].map(([n, t], i) => '<div class="kb"><div class="n"' + (i === 2 ? ' style="color:#D92D20"' : "") + '>' +
+    n + '</div><div class="t">' + t + '</div></div>').join("");
+
+  btn.textContent = "体检完成";
+  setTimeout(() => { btn.textContent = "重新体检"; btn.disabled = false; }, 900);
+}
+
+function renderCards(){
+  const list = activeRisks();
+  const box = document.getElementById("cards");
+  const head = dismissed.size
+    ? '<div class="mem on">已标记 ' + dismissed.size + ' 条误报，本次体检不再提示。</div>' : "";
+  box.innerHTML = head + list.map(r =>
+    '<div class="card ' + TYPE[r.type].cls + '" data-k="' + r.k + '">' +
+      '<div class="ch"><span class="tag ' + SEV[r.sev].c + '">' + SEV[r.sev].n + '</span>' +
+      '<span class="tag2">' + TYPE[r.type].label + '</span>' +
+      '<span class="t">' + r.flow.name + ' · ' + r.node.n + '</span>' +
+      '<span class="f">' + r.flow.dept + '</span></div>' +
+      '<div class="cb">' + r.why +
+      (r.comp ? '<br><span class="comp">存在补偿性控制：' + r.comp + '，评估降一级</span>' : "") +
+      '<br>近一年该流程 ' + r.flow.vol + ' 笔，金额 ' + (r.flow.amt ? wan(r.flow.amt) : "不涉及金额") + '</div>' +
+      '<div class="acts"><button class="pri" data-a="ok">确认整改</button>' +
+      '<button data-a="no">标记误报</button></div>' +
+    '</div>').join("") || '<div style="color:#98a2b3;padding:40px;text-align:center">全部处置完毕</div>';
+
+  box.querySelectorAll(".card").forEach(el => {
+    el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      if (b.dataset.a === "no") dismissed.add(el.dataset.k);
+      el.classList.add("gone");
+      setTimeout(renderCards, 240);
+      updateSide();
+    }));
+  });
+  updateSide();
+}
+
+function updateSide(){
+  const list = activeRisks();
+  const flows = new Set(list.map(r => r.flow.name));
+  const ppl = new Set(list.map(r => r.person && r.person.name).filter(Boolean));
+  const amt = FLOWS.filter(f => flows.has(f.name)).reduce((s, f) => s + f.amt, 0);
+  const maxGap = Math.max(0, ...list.map(r => {
+    if (!r.node || !r.node.limit) return 0;
+    if (r.type === "noauth") return r.node.limit;
+    if (r.type === "over") return r.node.limit - r.person.limit;
+    return 0;
+  }));
+  document.getElementById("s_flow").textContent = flows.size;
+  document.getElementById("s_ppl").textContent = ppl.size;
+  document.getElementById("s_amt").textContent = amt ? wan(amt) : "—";
+  document.getElementById("s_max").textContent = maxGap ? wan(maxGap) : "—";
+  const cnt = { mat: 0, sig: 0, gen: 0 };
+  list.forEach(r => cnt[r.sev]++);
+  document.getElementById("s_sev").innerHTML =
+    '<span class="m">重大 ' + cnt.mat + '</span><span class="s">重要 ' + cnt.sig +
+    '</span><span class="g">一般 ' + cnt.gen + '</span>';
+}
+
+function renderReport(){
+  const list = activeRisks();
+  const byType = {};
+  list.forEach(r => byType[r.type] = (byType[r.type] || 0) + 1);
+  const nodes = FLOWS.reduce((s, f) => s + f.nodes.length, 0);
+  document.getElementById("big").innerHTML = [
+    [FLOWS.length, "受检流程"], [nodes, "受检节点"],
+    [list.length, "确认缺陷"], [list.filter(r => r.sev === "mat").length, "其中重大缺陷"]
+  ].map(([n, t]) => '<div class="bign"><div class="n">' + n + '</div><div class="t">' + t + '</div></div>').join("");
+
+  const order = ["noauth", "over", "self", "name"];
+  const max = Math.max(1, ...order.map(k => byType[k] || 0));
+  const color = { noauth: "#D92D20", over: "#F79009", self: "#7A5AF8", name: "#98a2b3" };
+  document.getElementById("dist").innerHTML = order.map(k =>
+    '<div class="r"><div class="h"><span>' + TYPE[k].label + '</span><b>' + (byType[k] || 0) + ' 处</b></div>' +
+    '<div class="track"><div class="fill" style="width:' + ((byType[k] || 0) / max * 100) + '%;background:' + color[k] + '"></div></div></div>').join("");
+
+  const byFlow = {};
+  list.forEach(r => { byFlow[r.flow.name] = byFlow[r.flow.name] || []; byFlow[r.flow.name].push(r); });
+  const rank = { mat: 3, sig: 2, gen: 1 };
+  const aggRows = Object.entries(byFlow).map(([name, rs]) => {
+    const top = rs.reduce((a, b) => rank[a.sev] >= rank[b.sev] ? a : b);
+    const lvl = (rs.length >= 2 && top.sev !== "gen") ? top.sev : top.sev;
+    return { name, rs, lvl, amt: rs[0].flow.amt };
+  }).sort((a, b) => rank[b.lvl] - rank[a.lvl]);
+  const matFlows = aggRows.filter(x => x.lvl === "mat");
+  document.getElementById("agg").innerHTML =
+    '<div class="t">按流程聚合评估</div>' +
+    aggRows.slice(0, 4).map(x =>
+      '<div class="it"><span class="n">' + x.name + '　<span style="color:#98a2b3;font-weight:400">' +
+      x.rs.length + ' 处缺陷</span></span>' +
+      '<span class="b ' + x.lvl[0] + '">' + SEV[x.lvl].n + '</span></div>').join("") +
+    '<div style="margin-top:8px;color:#667085">同一流程的多处缺陷合并评估：IT 控制缺陷本身不等同于重大缺陷，' +
+    '要看它支撑的业务控制是否失效。建议整改窗口留到 12 月 31 日，并预留两个季度复测运行期。</div>';
+
+  document.getElementById("concl").innerHTML =
+    "本次体检覆盖 " + FLOWS.length + " 条在跑流程、" + nodes + " 个节点，确认缺陷 <b>" + list.length + " 处</b>。<br><br>" +
+    "按严重程度分级后，其中 <b>" + list.filter(r => r.sev === "mat").length + " 处构成重大缺陷</b>、" +
+    list.filter(r => r.sev === "sig").length + " 处重要缺陷，其余为一般缺陷。<br><br>" +
+    "重大缺陷的共同点是不表现为业务出错，而是一旦被内审抽查到，<b>签过字的单据全部失去效力</b>——" +
+    "它们支撑的业务控制实际上是失效的。<br><br>" +
+    "建议按部门下发整改清单，并预留至少两个季度的复测运行期，否则整改完成也无法证明持续有效。";
+}
+
+/* ================= 导出 ================= */
+document.getElementById("csv").addEventListener("click", () => {
+  const head = ["类型", "流程", "节点", "问题", "部门", "近一年笔数"];
+  const rows = activeRisks().map(r => [TYPE[r.type].label, r.flow.name, r.node.n, r.why, r.flow.dept, r.flow.vol]);
+  const csv = "﻿" + [head].concat(rows).map(r =>
+    r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "流程体检整改清单.csv"; a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* ================= 导航 ================= */
+function goStep(n){
+  document.querySelectorAll(".steps button").forEach(b => b.classList.toggle("on", +b.dataset.s === n));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v" + n));
+  if (n === 3) renderCards();
+  if (n === 4) renderReport();
+}
+document.querySelectorAll(".steps button").forEach(b => b.addEventListener("click", () => goStep(+b.dataset.s)));
+
+let left = 360;
+setInterval(() => {
+  left = Math.max(0, left - 1);
+  const el = document.getElementById("clock");
+  el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  el.classList.toggle("warn", left <= 60);
+}, 1000);
+
+document.getElementById("reset").addEventListener("click", () => location.reload());
+document.addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") location.reload();
+  if (e.key >= "1" && e.key <= "4") goStep(+e.key);
+});
+
+/* ================= 启动 ================= */
+risks = check();
+renderFlows(); renderPeople(); renderStages();
+document.getElementById("go").addEventListener("click", runCheck);
+</script>
+
+
+
+
+
+
+
+
+<script id="io-spec">
+window.__IO_SPEC = {
+  mode: 'table',
+  cols: ['流程','节点','节点角色','节点额度','审批人','人员角色','人员额度'],
+  optional: ['节点额度','人员额度'],
+  apply: function(map, headers, objs){
+    function g(o,c){ var i = map[c]; return i>=0 ? (o[headers[i]]||'') : ''; }
+    var people = {}, flows = {}, order = [];
+    objs.forEach(function(o){
+      var who = g(o,'审批人'); if(!who) return;
+      if(!people[who]) people[who] = { name: who, dept: '-',
+        roles: (g(o,'人员角色')||'未登记').split(/[\/、,，]/), limit: parseFloat(g(o,'人员额度'))||0 };
+      var fn = g(o,'流程'); if(!fn) return;
+      if(!flows[fn]){ flows[fn] = { name: fn, dept: '-', updated: '-', vol: 0, amt: 0, nodes: [] }; order.push(fn); }
+      flows[fn].nodes.push({ n: g(o,'节点')||'审批节点', type: 'approve', who: who,
+        role: g(o,'节点角色'), limit: parseFloat(g(o,'节点额度'))||0 });
+    });
+    if(!order.length) throw new Error('没有识别到流程名称列');
+    PEOPLE.length = 0;
+    Object.keys(people).forEach(function(k){ PEOPLE.push(people[k]); });
+    FLOWS.length = 0;
+    order.forEach(function(k){ FLOWS.push(flows[k]); });
+    risks = check();
+    renderFlows(); renderPeople(); renderCards(); updateSide(); goStep(2);
+    return '已导入 ' + FLOWS.length + ' 条流程、' + PEOPLE.length + ' 名审批人，检出 ' + risks.length + ' 处缺陷';
+  }
+};
+</script>
+
+<script id="io-script">
+(function(){
+  var SPEC = window.__IO_SPEC || null;
+  var SVC = 'http://127.0.0.1:8765';
+  var alive = null, lastSrc = { name: '', kind: '' };
+
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;}
+
+  function mount(){
+    var top=document.querySelector('.top'); if(!top||document.getElementById('io-btn')) return;
+    var b=el('button','io-btn off','<span class="dot2"></span>导入数据');
+    b.id='io-btn'; b.title='载入你自己的文件，全部在本机处理';
+    var anchor=document.getElementById('reset');
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(b,anchor);
+    else top.appendChild(b);
+    b.addEventListener('click',open);
+    ping(function(ok){
+      b.classList.toggle('off', !ok);
+      b.title = ok ? '本机转换服务已连接：支持 PDF / 图片 / Word / Excel / 录音'
+                   : '仅支持 CSV/TXT；要转换 PDF、图片、语音，请先运行 启动.bat';
+    });
+  }
+
+  function ping(cb){
+    if(alive !== null){ if(cb) cb(alive); return alive; }
+    fetch(SVC + '/api/ping').then(function(r){return r.json();})
+      .then(function(j){ alive = !!(j && j.ok); if(cb) cb(alive); })
+      .catch(function(){ alive = false; if(cb) cb(false); });
+    return null;
+  }
+
+  var mask;
+  function open(){
+    if(!SPEC){alert('本页未配置数据接口');return;}
+    if(mask){mask.classList.add('on'); refreshSvc(); return;}
+    mask=el('div','io-mask');
+    mask.innerHTML=
+      '<div class="io-box">'+
+      '<div class="io-h"><span class="t">导入你的数据</span>'+
+      '<span class="io-tagline">本地处理 · 不上传 · 不联网</span>'+
+      '<span class="x" id="io-x">×</span></div>'+
+      '<div class="io-pv">文件只在你本机浏览器与本机服务之间流转，不经过任何外部服务器；分析结果自动写入本地「留档」文件夹。</div>'+
+      '<div class="io-svc" id="io-svc">正在检测本机转换服务…</div>'+
+      '<div class="io-body">'+
+      '<div class="io-tabs"><button data-p="file" class="on">上传文件</button>'+
+      '<button data-p="paste">粘贴内容</button></div>'+
+      '<div class="io-pane on" id="io-p-file">'+
+      '<div class="io-drop" id="io-drop"><b>点击选择文件，或把文件拖进来</b>'+
+      'CSV / TSV / TXT　·　PDF　·　Word　·　Excel　·　PPT　·　图片　·　录音'+
+      '<div class="sub">也可直接从 Excel 复制表格粘贴</div></div>'+
+      '<input type="file" id="io-input" style="display:none" multiple>'+
+      '</div>'+
+      '<div class="io-pane" id="io-p-paste">'+
+      '<textarea class="io-ta" id="io-text" placeholder="'+(SPEC.pasteHint||'把内容粘贴到这里')+'"></textarea>'+
+      '<div class="io-tip">从 Excel 选中区域直接 Ctrl+V 也可以，制表符会自动识别。</div>'+
+      '</div>'+
+      '<div id="io-cols"></div>'+
+      '<div class="io-foot">'+
+      '<button class="io-go" id="io-run" disabled>开始分析</button>'+
+      '<button class="io-tpl" id="io-tpl">下载模板</button>'+
+      '<span class="io-msg" id="io-msg"></span>'+
+      '</div>'+
+      '<div class="io-arc" id="io-arc"></div>'+
+      '</div></div>';
+    document.body.appendChild(mask);
+    document.getElementById('io-x').onclick=close;
+    mask.addEventListener('click',function(e){if(e.target===mask)close();});
+    mask.querySelectorAll('.io-tabs button').forEach(function(b){
+      b.onclick=function(){
+        mask.querySelectorAll('.io-tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+        document.getElementById('io-p-file').classList.toggle('on',b.dataset.p==='file');
+        document.getElementById('io-p-paste').classList.toggle('on',b.dataset.p==='paste');
+      };
+    });
+    var drop=document.getElementById('io-drop'), inp=document.getElementById('io-input');
+    drop.onclick=function(){inp.click();};
+    drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
+    drop.ondragleave=function(){drop.classList.remove('over');};
+    drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');readFiles(e.dataTransfer.files);};
+    inp.onchange=function(){readFiles(inp.files);};
+    document.getElementById('io-text').oninput=function(){
+      var t=this.value.trim();
+      if(t){ ingestText(t); lastSrc={name:'粘贴内容',kind:'paste'}; }
+      else { parsed=null; document.getElementById('io-run').disabled=true; }
+    };
+    document.getElementById('io-run').onclick=run;
+    document.getElementById('io-tpl').onclick=downloadTpl;
+    mask.classList.add('on');
+    refreshSvc();
+  }
+  function refreshSvc(){
+    var b=document.getElementById('io-svc'); if(!b) return;
+    ping(function(ok){
+      if(ok){ b.className='io-svc on'; b.innerHTML='本机转换服务已连接：PDF、图片、Word、Excel、PPT、录音都能直接读。'; }
+      else { b.className='io-svc off'; b.innerHTML='未检测到本机转换服务。CSV / TXT 仍可直接读；'+
+        '要转换 PDF、图片、语音，请先双击运行同目录下的「启动.bat」。'; }
+    });
+  }
+  function close(){ if(mask) mask.classList.remove('on'); }
+
+  var NATIVE = {csv:1,tsv:1,txt:1,md:1,json:1,log:1};
+  function readFiles(files){
+    if(!files||!files.length) return;
+    var arr=[].slice.call(files);
+    var allNative = arr.every(function(f){ var e=(f.name.split('.').pop()||'').toLowerCase(); return NATIVE[e]; });
+    if(allNative){ readNative(arr); } else { readViaService(arr); }
+  }
+  function readNative(arr){
+    var out=[], left=arr.length;
+    arr.forEach(function(f,i){
+      var r=new FileReader();
+      r.onload=function(){
+        out[i]=r.result;
+        if(--left===0){ ingestText(arr.length===1?out[0]:out.join('\n\n'));
+          lastSrc={name:arr.map(function(x){return x.name;}).join('、'),kind:'file'}; }
+      };
+      r.onerror=function(){ if(--left===0) ingestText(out.join('\n\n')); };
+      r.readAsText(f,'UTF-8');
+    });
+  }
+  function readViaService(arr){
+    renderMsg('正在本机转换 ' + arr.length + ' 个文件…','run');
+    var texts=[], tables=[], done=0, fail=[];
+    arr.forEach(function(f){
+      fetch(SVC+'/api/convert',{
+        method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-Filename':encodeURIComponent(f.name)},
+        body:f
+      }).then(function(r){return r.json();}).then(function(j){
+        if(j && j.ok){ if(j.kind==='table') tables.push(j); else texts.push(j.text||''); }
+        else { fail.push(f.name+'：'+((j&&j.error)||'转换失败')); }
+      }).catch(function(){ fail.push(f.name+'：本机服务未响应'); })
+        .finally(function(){
+          if(++done < arr.length) return;
+          if(tables.length && SPEC.mode!=='text'){
+            var t=tables[0];
+            parsed={type:'table',headers:t.headers,rows:t.rows};
+            headers=t.headers; rows=t.rows; mapping={};
+            document.getElementById('io-run').disabled=false; buildMap();
+            renderMsg('已转换「'+t.name+'」，共 '+t.rows.length+' 行','ok');
+            lastSrc={name:t.name,kind:'file'};
+          } else if(texts.length){
+            ingestText(texts.join('\n\n'));
+            renderMsg('已转换 '+texts.length+' 个文件，共 '+texts.join('').length+' 字','ok');
+            lastSrc={name:arr[0].name,kind:'file'};
+          } else {
+            renderMsg(fail.length?fail[0]:'没有可用的内容','err');
+          }
+        });
+    });
+  }
+
+  function stripBom(t){ return (t||'').replace(/^﻿/, '').replace(/﻿/g, ''); }
+  function splitRows(text){
+    var lines=text.replace(/\r\n?/g,'\n').split('\n').filter(function(l){return l.trim()!=='';});
+    if(!lines.length) return null;
+    var sep = (lines[0].indexOf('\t')>=0) ? '\t' : (lines[0].indexOf(',')>=0 ? ',' : null);
+    if(!sep) return null;
+    return lines.map(function(l){ return sep==='\t' ? l.split('\t') : parseCsvLine(l); });
+  }
+  function parseCsvLine(line){
+    var out=[],cur='',q=false;
+    for(var i=0;i<line.length;i++){
+      var ch=line[i];
+      if(q){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=ch; }
+      else { if(ch==='"') q=true; else if(ch===','){ out.push(cur); cur=''; } else cur+=ch; }
+    }
+    out.push(cur); return out;
+  }
+
+  var parsed=null, headers=null, rows=null, mapping={};
+  function ingestText(text){
+    text = stripBom(text || '');
+    parsed=null; headers=null; rows=null;
+    if(SPEC.mode==='text'){ parsed={type:'text',text:text}; renderMsg('已读取 '+text.length+' 字','ok'); }
+    else {
+      var r=splitRows(text);
+      if(!r||r.length<2){
+        if(text.length>40){ parsed={type:'text',text:text}; renderMsg('未识别为表格，按纯文本处理（'+text.length+' 字）','ok'); }
+        else { parsed=null; renderMsg('没识别到表格结构，请确认是 CSV 或从 Excel 复制的表格','err'); }
+      } else {
+        headers=r[0].map(function(h){return stripBom(h||'').trim();});
+        rows=r.slice(1);
+        parsed={type:'table',headers:headers,rows:rows};
+        renderMsg('识别到 '+rows.length+' 行、'+headers.length+' 列','ok');
+      }
+    }
+    document.getElementById('io-run').disabled=!parsed;
+    buildMap();
+  }
+  function renderMsg(t,cls){ var m=document.getElementById('io-msg'); if(m){m.textContent=t;m.className='io-msg '+cls;} }
+
+  function buildMap(){
+    var box=document.getElementById('io-cols');
+    if(!box) return;
+    if(!parsed||parsed.type!=='table'||!SPEC.cols||!SPEC.cols.length){ box.innerHTML=''; return; }
+    mapping={};
+    var html='<div class="io-cols"><div class="hd">把表格的列对应到系统需要的字段（已自动匹配，可手动修改）</div><table>';
+    SPEC.cols.forEach(function(c){
+      var hit=headers.findIndex(function(h){ return h.indexOf(c)>=0||c.indexOf(h)>=0; });
+      mapping[c]=hit;
+      html+='<tr><td style="width:180px">'+c+(SPEC.optional&&SPEC.optional.indexOf(c)>=0?'（可选）':'')+'</td><td>'+
+        '<select data-c="'+c+'"><option value="-1">— 未对应 —</option>'+
+        headers.map(function(h,i){return '<option value="'+i+'"'+(i===hit?' selected':'')+'>'+h+'</option>';}).join('')+
+        '</select></td><td><span class="st'+(hit>=0?'':' no')+'" id="st-'+c+'">'+(hit>=0?'已匹配':'未匹配')+'</span></td></tr>';
+    });
+    html+='</table></div>';
+    box.innerHTML=html;
+    box.querySelectorAll('select').forEach(function(s){
+      s.onchange=function(){
+        mapping[s.dataset.c]=parseInt(s.value,10);
+        var st=document.getElementById('st-'+s.dataset.c);
+        st.className='st'+(s.value!=='-1'?'':' no');
+        st.textContent=s.value!=='-1'?'已匹配':'未匹配';
+      };
+    });
+  }
+
+  function run(){
+    try{
+      var msg, payload=null, count=0;
+      if(parsed.type==='text'){
+        msg=SPEC.applyText(parsed.text);
+        payload=parsed.text.slice(0,200000); count=parsed.text.length;
+      } else {
+        var objs=rows.map(function(r){
+          var o={}; headers.forEach(function(h,i){ o[h]=(r[i]||'').trim(); }); return o;
+        });
+        msg=SPEC.apply(mapping, headers, objs);
+        payload=objs.slice(0,2000); count=objs.length;
+      }
+      renderMsg(msg||'完成','ok');
+      archive(msg, payload, count);
+      setTimeout(close,900);
+    }catch(e){ renderMsg('出错：'+e.message,'err'); }
+  }
+
+  function archive(summary, payload, count){
+    var page = (document.title || '未命名').replace(/\s+/g,'');
+    fetch(SVC+'/api/save',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ page: page, filename: lastSrc.name || '粘贴内容', kind: lastSrc.kind,
+                             summary: String(summary||''), count: count, payload: payload })
+    }).then(function(r){return r.json();}).then(function(j){
+      var a=document.getElementById('io-arc');
+      if(j&&j.ok&&a) a.innerHTML='已留档：'+j.path;
+    }).catch(function(){
+      var a=document.getElementById('io-arc');
+      if(a) a.textContent='未连接本机服务，本次结果未留档（运行 启动.bat 后自动留档）';
+    });
+  }
+
+  function downloadTpl(){
+    var cols=(SPEC.mode==='text')?['文本内容']:(SPEC.cols||[]);
+    var csv='﻿'+cols.join(',')+'\r\n'+cols.map(function(){return '';}).join(',');
+    var b=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(b);
+    a.download='导入模板_'+cols.length+'列.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount);
+  else mount();
+})();
+</script>
+
+</body>
+</html>
